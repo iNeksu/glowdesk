@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+release/
+src-tauri/target/
+src-tauri/gen/
+*.tsbuildinfo
+
+# Logs
+*.log
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+*.pfx
+
+# Editors
+.idea/
+.vscode/
+*.suo
+*.user
+*.swp
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini

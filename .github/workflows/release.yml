@@ -1,0 +1,31 @@
+# Push a tag like v0.2.0 to publish a release. Copies of Glowdesk find it and offer the update.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Compare the tag with package.json
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - run: npm test
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: npm run build:installer
+      - name: Pack the source code
+        run: git archive --format=zip --prefix=glowdesk/ --output="release/glowdesk-$GITHUB_REF_NAME-source.zip" HEAD
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/GlowdeskSetup.exe release/*.zip --title "Glowdesk ${GITHUB_REF_NAME#v}" --generate-notes
