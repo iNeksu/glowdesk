@@ -179,7 +179,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
               Reset
             </button>
           </Row>
-          <p className="hint">Glowdesk is free software under the GPL, version 3 or later.</p>
+          <p className="hint">Glowdesk is free for any noncommercial use.</p>
         </>
       ),
     },

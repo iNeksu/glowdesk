@@ -11,7 +11,7 @@ No Hue Bridge, no account, no cloud.
 
 [![Download for Windows](https://img.shields.io/badge/Download_for_Windows-ff9d4d?style=for-the-badge)](../../releases/latest)
 
-![Windows 11](https://img.shields.io/badge/Windows-11-4cc9f0) ![Free and open source](https://img.shields.io/badge/free-open_source-4fd6a0) ![License GPL 3.0 or later](https://img.shields.io/badge/license-GPL--3.0--or--later-b18cff)
+![Windows 11](https://img.shields.io/badge/Windows-11-4cc9f0) ![Free](https://img.shields.io/badge/price-free-4fd6a0) ![License PolyForm Noncommercial](https://img.shields.io/badge/license-noncommercial-b18cff)
 
 <img src="docs/hero.webp" alt="Glowdesk playing a rainbow on a PC case, with its small menu open next to the clock">
 
@@ -75,7 +75,7 @@ Two claps can turn everything off, and three can start your favorite scene. You 
 | MSI, ASRock, memory or graphics cards | Works through the free program [OpenRGB](https://openrgb.org). |
 | A strip with only an infrared remote | Does not work, because it has no Bluetooth. A new control box fixes that and the strip can stay. |
 
-So far it has been tested on a Hue bulb, a MELK-OA21 strip, a Gigabyte X870 motherboard and a SteelSeries mouse. The rest follows other open source projects, so [tell us](../../issues) if yours misbehaves.
+So far it has been tested on a Hue bulb, a MELK-OA21 strip, a Gigabyte X870 motherboard and a SteelSeries mouse. The rest follows open source projects, so [tell us](../../issues) if yours misbehaves.
 
 ## Questions
 
@@ -275,4 +275,6 @@ Glowdesk is not made by or affiliated with Philips, Signify, Gigabyte, ASUS, Ste
 
 ## License
 
-[GNU General Public License](LICENSE), version 3 or later.
+Glowdesk is free for any noncommercial use. You can use it, change it and share it, as long as you do not make money with it. The full terms are in the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+If you want to use it commercially, [open an issue](../../issues) and ask.

@@ -1,9 +1,9 @@
 {
   "name": "glowdesk",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Control Bluetooth bulbs, LED strips and the lights in your computer from Windows",
-  "license": "GPL-3.0-or-later",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

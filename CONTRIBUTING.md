@@ -24,4 +24,4 @@ npm version minor
 
 This raises the version in `package.json`, commits it and adds a tag. Push the tag with `git push --follow-tags`. GitHub Actions then tests the code, builds the installer and publishes the release.
 
-By sending a change you agree to share it under the GPL, version 3 or later.
+By sending a change you agree to share it under the license of Glowdesk, PolyForm Noncommercial 1.0.0.
