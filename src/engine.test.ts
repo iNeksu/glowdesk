@@ -106,8 +106,8 @@ test("every effect in the gallery sends valid looks and is smooth", () => {
     if (effect.kind === "list" || effect.name === "Distant storm") continue;
     // At 30 steps a second no channel may move more than the eye takes as a glide.
     for (let k = 1; k < 1800; k++) {
-      // The seventh of 24 LEDs, so effects that run along them are checked in the middle too.
-      const led = k % 2 ? [6, 24] : [];
+      // Each of 24 LEDs in turn, for effects that run along them.
+      const led = k % 2 ? [(k >> 1) % 24, 24] : [];
       const [a, b] = [sampler((k - 1) / 30, ...led), sampler(k / 30, ...led)];
       a.forEach((v, c) => assert.ok(Math.abs(v - b[c]) < (effect.name === "Heartbeat" ? 0.25 : 0.13), `${effect.name} jumps at ${k / 30} s`));
     }

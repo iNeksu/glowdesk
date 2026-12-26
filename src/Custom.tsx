@@ -1,4 +1,4 @@
-import { Bookmark, CircleHelp, ClipboardPaste, Copy, Droplet, Pencil, Play, Plus, Rainbow, RefreshCw, Trash2 } from "lucide-react";
+import { Bookmark, CircleHelp, ClipboardPaste, Copy, Droplet, Pencil, Play, Plus, Rainbow, RefreshCw, Trash2, Waves } from "lucide-react";
 import { useState } from "react";
 import EffectScreen from "./EffectScreen.tsx";
 import EffectEditor, { copyEffect, removeEffect } from "./EffectEditor.tsx";
@@ -33,9 +33,11 @@ export default function Custom({ light, group, disabled, onChange }: Props) {
   const gallery = GALLERY.filter(suits);
   // What shows several colors at once comes first. Only a MELK strip has built-in modes that do.
   const moving = (effect: CustomEffect) => (effect.kind === "list" && effect.modes === "melk") || ((light.points ?? 1) > 1 && runsAlong(effect));
+  const rainbow = (effect: CustomEffect) => moving(effect) && /rainbow/i.test(effect.name);
   const groups = [
     { name: "Yours", icon: Bookmark, effects: own.filter(suits) },
-    { name: "Several colors at once", icon: Rainbow, effects: gallery.filter(moving) },
+    { name: "Rainbows", icon: Rainbow, effects: gallery.filter(rainbow) },
+    { name: "Several colors at once", icon: Waves, effects: gallery.filter((effect) => moving(effect) && !rainbow(effect)) },
     { name: "One color at a time", icon: Droplet, effects: gallery.filter((effect) => !moving(effect)) },
   ].filter(({ effects }) => effects.length);
 

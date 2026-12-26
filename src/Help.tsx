@@ -39,7 +39,7 @@ const TOPICS: { id: string; icon: LucideIcon; title: string; body: ReactNode }[]
     title: "Different colors along a strip",
     body: (
       <>
-        <p>A strip only shows several colors at once in its built-in modes. A MELK-OA21 takes one color at a time for the whole strip from an app and has no command for a single LED.</p>
+        <p>A strip only shows several colors at once in its built-in modes. From an app it takes one color at a time for the whole strip.</p>
         <p>To make your own moving effect, choose Sequence in the editor. It plays the strip's modes one after another, each for as long and as fast as you like. Mix from colors fills it for you: pick a movement and some of the 7 colors the strip has.</p>
       </>
     ),
@@ -52,7 +52,7 @@ const TOPICS: { id: string; icon: LucideIcon; title: string; body: ReactNode }[]
       <>
         <p>Glowdesk lists what it finds under This computer. Gigabyte and ASUS motherboards, SteelSeries gear and many devices with Windows Dynamic Lighting show effects along their single LEDs or zones.</p>
         <p>For MSI and ASRock motherboards, memory and graphics cards, start the free program OpenRGB and turn on its SDK server. Then click the search button next to This computer.</p>
-        <p>The Custom tab lists the effects made for single LEDs first, under Several colors at once. In your own effects, Offset between lights spreads the colors along the LEDs, and in code each LED group has its own i.</p>
+        <p>The Custom tab lists the effects made for single LEDs first, under Rainbows and Several colors at once. In your own effects, Offset between lights spreads the colors along the LEDs, and in code each LED group has its own i.</p>
         <p>Close the maker's lighting program, such as RGB Fusion, or both will change the lights at once.</p>
       </>
     ),

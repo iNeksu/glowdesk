@@ -31,7 +31,7 @@ Windows may warn you about an unknown publisher, because the file is not signed.
 
 ### Watch an effect before you play it
 
-There are 36 ready-made effects, from slow candlelight to comets that run along your LEDs. Point at one and the preview shows it moving. Your light stays as it is until you click.
+There are 60 ready-made effects, from slow candlelight to rainbows, meteors and fire that run along your LEDs. Point at one and the preview shows it moving. Your light stays as it is until you click.
 
 <img src="docs/effects.webp" alt="Pointing at effects shows each one moving in the preview, and a click plays it">
 
@@ -75,7 +75,7 @@ Two claps can turn everything off, and three can start your favorite scene. You 
 | MSI, ASRock, memory or graphics cards | Works through the free program [OpenRGB](https://openrgb.org). |
 | A strip with only an infrared remote | Does not work, because it has no Bluetooth. A new control box fixes that and the strip can stay. |
 
-So far it has been tested on a Hue bulb, a MELK-OA21 strip, a Gigabyte X870 motherboard and a SteelSeries mouse. The rest follows open source projects, so [tell us](../../issues) if yours misbehaves.
+Not every model has been tested on real hardware, so [tell us](../../issues) if yours misbehaves.
 
 ## Questions
 
@@ -143,11 +143,11 @@ Glowdesk lists these under This computer when it starts. It leaves them alone un
 - SteelSeries gear, through the SteelSeries GG app, which has to be running. Effects run over its zones. All of it shares one entry.
 - Everything that [OpenRGB](https://openrgb.org) controls, such as MSI and ASRock motherboards, memory, graphics cards and keyboards. Start OpenRGB, turn on its SDK server, then click the search button next to This computer.
 
-Set the number of LEDs on the ARGB connectors, or of zones on SteelSeries gear, under Settings, Lights. Only the IT5711 board and a SteelSeries mouse have been tested on real hardware. The rest follows what the OpenRGB project found out, so please open an issue if yours misbehaves.
+Set the number of LEDs on the ARGB connectors, or of zones on SteelSeries gear, under Settings, Lights. Not every board and device has been tested on real hardware, so please open an issue if yours misbehaves.
 
 If you remove an entry, its own effect comes back. The search button next to This computer finds it again. Close the maker's app first, such as RGB Fusion in GIGABYTE Control Center, because both would change the lights at once.
 
-The Genesis Thor 404 TKL keyboard is not supported. Its own program only has commands that write to the keyboard's permanent memory, which wears out. We also tried the live color command of a related keyboard, and the Thor refused it.
+Some keyboards and mice can only save a color to their permanent memory, which wears out. Glowdesk leaves those alone.
 
 </details>
 
@@ -168,7 +168,7 @@ Glowdesk recognizes a controller by the start of its Bluetooth name.
 | `Govee_`, `ihoment_` | Govee | None |
 | `DMRRBA` | Lamps | 9 |
 
-Only MELK-OA21 has been tested on real hardware. The rest follow the open source projects in the credits, so please open an issue if yours misbehaves. Newer Govee models encrypt their commands and do not work.
+Not every controller has been tested on real hardware, so please open an issue if yours misbehaves. Newer Govee models encrypt their commands and do not work.
 
 If your strip is not recognized, open "Not listed?" under the scan results and try it by hand.
 
@@ -183,7 +183,7 @@ Open a light, then Custom, Make an effect. Point at a ready-made effect to see i
 
 - Visual: up to 24 colors, each with its own time, hold and transition, plus 9 kinds of movement such as Breathe, Flicker and Lightning.
 - Code: a few lines that calculate the color for every moment.
-- Sequence: the light's built-in modes one after another, each with its own time and speed. On a MELK-OA21, Mix from colors fills it from a movement, a direction and up to 7 colors.
+- Sequence: the light's built-in modes one after another, each with its own time and speed. On MELK strips with 212 modes, Mix from colors fills it from a movement, a direction and up to 7 colors.
 
 ```
 # A slow blue breath
@@ -198,7 +198,7 @@ Glowdesk sends custom effects moment by moment. They keep playing when you close
 
 #### Colors along a strip
 
-A MELK-OA21 has no known command for single LEDs. We tried the per-segment and single-point commands of related controllers, custom scenes and the music mode. It ignored them or answered with its own colors. Lowering its stored number of LEDs turns the rest of the strip off, so that cannot hold a second color either. Visual and code effects therefore color the whole strip at once. A sequence can show several colors along the strip, because it uses the built-in modes.
+Bluetooth strips take one color at a time from an app, so visual and code effects color the whole strip at once. A sequence can show several colors along the strip, because it uses the built-in modes.
 
 #### The first check
 
@@ -226,7 +226,7 @@ Turn on Listen for claps under Settings, Claps. Pick a ready set, or choose an a
 
 - Windows only, because pairing uses the Windows Bluetooth API.
 - Strips never report their state. If you change one with its remote or phone app, Glowdesk does not see it.
-- Tested with a Hue LCA016 bulb (firmware 1.164.2), a MELK-OA21 strip, a GIGABYTE X870 GAMING WIFI6 motherboard and a SteelSeries Aerox 3 mouse.
+- Not every supported model has been tested on real hardware.
 
 </details>
 
