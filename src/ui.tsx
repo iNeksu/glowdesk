@@ -3,8 +3,9 @@ import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import Live from "./Live.tsx";
 import type { Kind, Light } from "./lights.ts";
 import { swatch } from "./swatch.ts";
+import { Toggle } from "./Toggle.tsx";
 
-export { swatch };
+export { swatch, Toggle };
 
 export const css = (vars: Record<string, string | number>) => vars as CSSProperties;
 
@@ -39,20 +40,6 @@ export const Bars = ({ title }: { title?: string }) => (
     <i />
     <i />
   </span>
-);
-
-type ToggleProps = { label: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void };
-
-export const Toggle = ({ label, on, disabled, onChange }: ToggleProps) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={on}
-    aria-label={label}
-    disabled={disabled}
-    onClick={() => onChange(!on)}
-    className="toggle"
-  />
 );
 
 type SliderProps = {

@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Toggle } from "./ui.tsx";
+import { Toggle } from "./Toggle.tsx";
 
 type About = { uninstall: boolean; version: string; installed: boolean; autostart: boolean; folder: string };
 
