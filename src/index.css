@@ -140,7 +140,9 @@ body {
     height: 100vh;
     --light: var(--tint);
     --glow: 0.35;
-    transition: --light 500ms;
+    /* Colors change in 30 steps a second. A smooth change restyles the window on every frame of the
+       screen, which took half a processor core at 180 Hz. */
+    transition: --light 500ms steps(15, start);
     isolation: isolate;
     background: var(--frame);
   }
@@ -182,9 +184,9 @@ body {
       radial-gradient(70% 76% at 78% 24%, var(--soft-3), rgb(from var(--soft-3) r g b / 0.42) 34%, rgb(from var(--soft-3) r g b / 0.1) 70%, transparent),
       radial-gradient(46% 60% at 50% 50%, rgb(from var(--soft-2) r g b / 0.5), rgb(from var(--soft-2) r g b / 0.16) 50%, transparent);
     transition:
-      --soft-1 2.5s ease-out,
-      --soft-2 2.5s ease-out,
-      --soft-3 2.5s ease-out;
+      --soft-1 1.6s steps(48, start),
+      --soft-2 1.6s steps(48, start),
+      --soft-3 1.6s steps(48, start);
     opacity: min(0.9, 0.52 * var(--glow) * var(--glow-strength));
   }
   /* Fine grain hides the steps that a dark gradient has on most screens. */
@@ -536,7 +538,7 @@ body {
     background: rgb(var(--ink) / 0.08);
     transition:
       background 300ms,
-      box-shadow 300ms;
+      box-shadow 300ms steps(9, start);
   }
   .orb > svg.lucide {
     position: relative;
@@ -553,9 +555,9 @@ body {
     transition:
       color 300ms,
       --level 200ms,
-      --soft-1 600ms,
-      --soft-2 600ms,
-      --soft-3 600ms;
+      --soft-1 600ms steps(18, start),
+      --soft-2 600ms steps(18, start),
+      --soft-3 600ms steps(18, start);
   }
   .orb.lit::before,
   .orb.stack::before {

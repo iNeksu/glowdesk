@@ -291,9 +291,12 @@ export function toFrames(effect: CustomEffect, sampler: Sampler, light: Target, 
   const samples = track(0);
   const frames: Frame[] = [];
   const colorOf = ({ colors, rgb, xy }: Frame["light"]) => String(colors ?? rgb ?? xy);
+  let last = "";
   const push = (look: Frame["light"], time: number) => {
     const previous = frames.at(-1);
-    const same = previous && previous.ms + time <= LONGEST_MS && colorOf(previous.light) === colorOf(look);
+    const color = colorOf(look);
+    const same = previous && previous.ms + time <= LONGEST_MS && last === color;
+    last = color;
     if (same && previous.light.brightness === look.brightness) previous.ms += time;
     else frames.push({ light: look, ms: time });
   };
@@ -308,7 +311,10 @@ export function toFrames(effect: CustomEffect, sampler: Sampler, light: Target, 
 
   if (light.kind !== "hue") {
     // LEDs look too bright at low levels, so dim them on a curve.
-    const forLeds = (rgb: number[]) => rgb.map((v) => Math.round(v * Math.max(...rgb) ** 0.6 * 255));
+    const forLeds = (rgb: number[]) => {
+      const level = Math.max(...rgb) ** 0.6 * 255;
+      return rgb.map((v) => Math.round(v * level));
+    };
     const tracks = [samples, ...Array.from({ length: points - 1 }, (_, k) => track(k + 1))];
     samples.forEach((rgb, k) => {
       const color = points > 1 ? { colors: tracks.map((all) => forLeds(all[k])) } : { rgb: forLeds(rgb) };

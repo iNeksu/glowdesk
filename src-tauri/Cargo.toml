@@ -44,3 +44,8 @@ windows = { version = "0.61", features = [
 
 [profile.dev]
 debug = "line-tables-only"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

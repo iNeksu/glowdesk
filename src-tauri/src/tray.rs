@@ -41,7 +41,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         click: PhysicalPosition::default(),
         size: FIRST_SIZE,
     })));
+    let main = &app.config().app.windows[0];
+    let browser_args = main.additional_browser_args.as_deref().unwrap_or_default();
     WebviewWindowBuilder::new(app, MENU, WebviewUrl::default())
+        // Windows that share their files have to start the browser in the same way.
+        .additional_browser_args(browser_args)
         .title("Glowdesk menu")
         .inner_size(FIRST_SIZE.0, FIRST_SIZE.1)
         .decorations(false)

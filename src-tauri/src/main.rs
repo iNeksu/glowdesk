@@ -22,7 +22,7 @@ use std::{
     path::PathBuf,
     sync::{atomic::Ordering, Arc, Mutex},
 };
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State, Webview, WindowEvent};
 
 /// Some or all of a light's state. A light reports only the active one of its color fields.
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
@@ -387,6 +387,8 @@ fn listen(
                 gap,
                 move |heard| {
                     let _ = match heard {
+                        // Only the settings show it, and nobody sees them in a hidden window.
+                        sound::Heard::Level(_) if !shown(&app) => return,
                         sound::Heard::Level(level) => app.emit_to("main", "level", level),
                         sound::Heard::Claps(claps) => app.emit_to("main", "claps", claps),
                         sound::Heard::Failed => app.emit_to("main", "deaf", ()),
@@ -451,7 +453,21 @@ fn open_window(app: AppHandle) {
     show(&app);
 }
 
+fn shown(app: &AppHandle) -> bool {
+    app.get_webview_window("main")
+        .is_some_and(|window| window.is_visible().unwrap_or(true))
+}
+
+/// Lets the page rest or wakes it up. WebView2 does not notice a hidden window and keeps drawing.
+fn wake_page(app: &AppHandle, awake: bool) {
+    if let Some(window) = app.get_webview_window("main") {
+        let page: &Webview = window.as_ref();
+        let _ = if awake { page.show() } else { page.hide() };
+    }
+}
+
 fn show(app: &AppHandle) {
+    wake_page(app, true);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
@@ -483,7 +499,9 @@ fn main() {
         .manage(Newest::default())
         .setup(|app| {
             tray::create(app.handle())?;
-            if !setting(app.handle(), "startHidden") {
+            if setting(app.handle(), "startHidden") {
+                wake_page(app.handle(), false);
+            } else {
                 show(app.handle());
             }
             Ok(())
@@ -496,7 +514,16 @@ fn main() {
                     window.app_handle().exit(0);
                 } else {
                     let _ = window.hide();
+                    if window.label() == "main" {
+                        wake_page(window.app_handle(), false);
+                    }
                 }
+            }
+            // Minimizing and restoring count as a change of size.
+            WindowEvent::Resized(_)
+                if window.label() == "main" && window.is_visible().unwrap_or(true) =>
+            {
+                wake_page(window.app_handle(), !window.is_minimized().unwrap_or(false))
             }
             WindowEvent::Focused(false) if window.label() == tray::MENU => tray::hide(window),
             _ => {}
