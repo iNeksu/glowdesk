@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Blend,
   BookmarkPlus,
+  CalendarClock,
   CircleArrowUp,
   CircleX,
   Clock,
@@ -33,26 +34,20 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { act } from "./actions.ts";
+import Automations from "./Automations.tsx";
 import { checkUpdate, heard, newest, resetSettings } from "./background.ts";
-import { useOwn } from "./custom.ts";
-import { GALLERY } from "./gallery.ts";
 import { check, setLeds, useLights } from "./lights.ts";
-import { namedScenes } from "./actions.ts";
-import { useScenes } from "./scenes.ts";
+import { ActionPicker, LightPicker } from "./Pickers.tsx";
 import {
-  ACTIONS,
   changeSettings,
   CLAP_SETS,
-  COLORS,
   DEFAULTS,
-  LEVELS,
   useSettings,
-  type Action,
   type ClapSet,
   type ClapStep,
   type Settings as Values,
 } from "./settings.ts";
-import { css, isOn, KIND_ICONS, Slider, toast, Toggle } from "./ui.tsx";
+import { css, isOn, KIND_ICONS, Replace, Slider, toast, Toggle } from "./ui.tsx";
 
 const THEMES = { system: "Same as Windows", dark: "Dark", black: "Black", light: "Light" };
 const ACCENTS = ["#ff9d4d", "#ff6f61", "#ff6fae", "#b18cff", "#6f9bff", "#4cc9f0", "#4fd6a0"];
@@ -167,6 +162,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
       ),
     },
     claps: { title: "Claps", icon: Hand, body: <Claps settings={settings} /> },
+    rules: { title: "Automations", icon: CalendarClock, body: <Automations rules={settings.rules} /> },
     lights: { title: "Lights", icon: Lightbulb, body: <Lights /> },
     about: {
       title: "Updates",
@@ -174,7 +170,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
       body: (
         <>
           <Updates {...about} toggle={toggle(Clock, "updates", "Look for updates once a day")} />
-          <Row icon={RotateCcw} label="Reset settings" help="Your lights, scenes, effects and clap sets stay.">
+          <Row icon={RotateCcw} label="Reset settings" help="Your lights, scenes, effects, clap sets and automations stay.">
             <button type="button" className="ghost framed" onClick={() => resetSettings(DEFAULTS)}>
               Reset
             </button>
@@ -241,50 +237,13 @@ const Level = ({ label, value, onChange }: { label: string; value: number; onCha
   />
 );
 
-const Options = ({ kind, items }: { kind: string; items: { id: string; name: string }[] }) =>
-  items.map(({ id, name }) => (
-    <option key={id} value={`${kind}:${id}`}>
-      {name}
-    </option>
-  ));
-
-function ActionPicker({ label, value, onChange }: { label: string; value: Action; onChange: (value: Action) => void }) {
-  useScenes();
-  const scenes = namedScenes();
-  // Lists only suit the strip they were made for.
-  const effects = [...useOwn(), ...GALLERY].filter(({ kind }) => kind !== "list");
-  const [kind, id] = value.split(":");
-  const gone = (kind === "scene" && !scenes.some((scene) => scene.id === id)) || (kind === "effect" && !effects.some((effect) => effect.id === id));
-  return (
-    <select aria-label={label} className="field" value={value} onChange={(event) => onChange(event.target.value as Action)}>
-      {gone && <option value={value}>Deleted {kind}</option>}
-      {Object.entries(ACTIONS).map(([key, text]) => (
-        <option key={key} value={key}>
-          {text}
-        </option>
-      ))}
-      <optgroup label="Brightness">
-        <Options kind="level" items={LEVELS.map((level) => ({ id: String(level), name: `${level}%` }))} />
-      </optgroup>
-      <optgroup label="Colors">
-        <Options kind="color" items={Object.keys(COLORS).map((name) => ({ id: name, name }))} />
-      </optgroup>
-      <optgroup label="Scenes">
-        <Options kind="scene" items={scenes} />
-      </optgroup>
-      <optgroup label="Effects">
-        <Options kind="effect" items={effects} />
-      </optgroup>
-    </select>
-  );
-}
-
 const COUNTS = ["One clap", "Two claps", "Three claps", "Four claps"];
 const GAPS = { 350: "Short", 550: "Normal", 800: "Long" };
 
 function Claps({ settings }: { settings: Values }) {
-  const lights = useLights();
   const [naming, setNaming] = useState(false);
+  /** A saved set with the name that was just typed. */
+  const [taken, setTaken] = useState<ClapSet | null>(null);
   const { claps, sensitivity, clapGap, clapSteps, clapSets, clapHours } = settings;
   const same = (steps: ClapStep[]) => steps.every(({ action, lights }, index) => action === clapSteps[index].action && lights === clapSteps[index].lights);
   const known = [...clapSets, ...CLAP_SETS].some(({ steps }) => same(steps));
@@ -336,8 +295,10 @@ function Claps({ settings }: { settings: Values }) {
               event.preventDefault();
               const name = String(new FormData(event.currentTarget).get("name")).trim();
               if (!name) return;
-              changeSettings({ clapSets: [...clapSets, { id: crypto.randomUUID(), name, steps: clapSteps }] });
               setNaming(false);
+              const old = clapSets.find((set) => set.name.toLowerCase() === name.toLowerCase());
+              if (old) setTaken(old);
+              else changeSettings({ clapSets: [...clapSets, { id: crypto.randomUUID(), name, steps: clapSteps }] });
             }}
           >
             <input
@@ -361,6 +322,20 @@ function Claps({ settings }: { settings: Values }) {
           </form>
         )}
 
+        {taken && (
+          <Replace
+            name={taken.name}
+            onCancel={() => setTaken(null)}
+            onReplace={() => {
+              changeSettings({ clapSets: clapSets.map((set) => (set.id === taken.id ? { ...set, steps: clapSteps } : set)) });
+              toast(`Replaced ${taken.name}`, () => changeSettings({ clapSets }));
+              setTaken(null);
+            }}
+          >
+            You already have a set with this name. The new one takes its place.
+          </Replace>
+        )}
+
         <h3>What claps do</h3>
         <ol className="clap-steps">
           {clapSteps.map(({ action, lights: target }, index) => (
@@ -374,21 +349,12 @@ function Claps({ settings }: { settings: Values }) {
                 {COUNTS[index]}
               </span>
               <ActionPicker label={COUNTS[index]} value={action} onChange={(action) => setStep(index, { action })} />
-              <select
-                aria-label={`Lights for ${COUNTS[index].toLowerCase()}`}
-                className="field"
+              <LightPicker
+                label={`Lights for ${COUNTS[index].toLowerCase()}`}
                 value={target}
                 disabled={action === "none"}
-                onChange={(event) => setStep(index, { lights: event.target.value })}
-              >
-                <option value="all">All lights</option>
-                {target !== "all" && !lights.some(({ id }) => id === target) && <option value={target}>Removed light</option>}
-                {lights.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+                onChange={(lights) => setStep(index, { lights })}
+              />
               <button
                 type="button"
                 aria-label={`Try ${COUNTS[index].toLowerCase()}`}

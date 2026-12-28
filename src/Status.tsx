@@ -27,5 +27,6 @@ export function Connection({ light: { status, tries, retryAt, checking } }: { li
 export function Summary({ light }: { light: Light }) {
   if (light.status !== "ready" || light.checking) return <Connection light={light} />;
   if (!light.on) return "Off";
+  if (light.mode === "music" || light.mode === "screen") return light.mode === "music" ? "Music" : "Screen";
   return light.mode === "effect" ? effectName(light) : `${percent(light.brightness)}%`;
 }

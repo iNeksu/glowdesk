@@ -2,7 +2,7 @@ import { getOwn } from "./custom.ts";
 import { GALLERY } from "./gallery.ts";
 import { all, change, find, type Light, type Look } from "./lights.ts";
 import { getScenes, isActive, looksFor, scenesOf, type Scene } from "./scenes.ts";
-import { COLORS, type Action } from "./settings.ts";
+import { COLORS, type Rule } from "./settings.ts";
 
 const ready = () => all().filter((light) => light.status === "ready");
 
@@ -32,9 +32,9 @@ export function setAll(look: Look, lights = ready()) {
 /** Where "next scene" is, for when a light has changed since and no scene matches. */
 let current = -1;
 
-/** `target` is "all" or the id of one light. */
-export function act(action: Action, target = "all") {
-  const lights = ready().filter(({ id }) => target === "all" || id === target);
+/** `target` is "all", "lit" for the ones that are on, or the id of one light. */
+export function act(action: Rule["action"], target = "all") {
+  const lights = ready().filter(({ id, on }) => target === "all" || id === target || (target === "lit" && on));
   if (!lights.length) return;
   const lit = lights.filter((light) => light.on);
   const [kind, value] = [action.split(":")[0], action.slice(action.indexOf(":") + 1)];
@@ -46,7 +46,7 @@ export function act(action: Action, target = "all") {
     for (const { id, brightness } of lit) change(id, { brightness: Math.min(254, Math.max(5, brightness + by)) });
   } else if (kind === "level") setAll({ brightness: Math.round(Number(value) * 2.54) }, lights);
   else if (kind === "next") {
-    const scenes = scenesOf(target === "all" ? undefined : target);
+    const scenes = scenesOf(target === "all" || target === "lit" ? undefined : target);
     if (!scenes.length) return;
     const active = scenes.findIndex((scene) => isActive(scene, targetsOf(scene, lights)));
     current = ((active < 0 ? current : active) + 1) % scenes.length;
@@ -58,6 +58,7 @@ export function act(action: Action, target = "all") {
     const active = mode === "effect" ? effects.findIndex(({ id }) => id === custom) : -1;
     setAll({ mode: "effect", custom: effects[(active + 1) % effects.length].id }, lights);
   } else if (kind === "random") setAll({ mode: "color", hue: Math.floor(Math.random() * 360), saturation: 90 }, lights);
+  else if (kind === "music" || kind === "screen") setAll({ mode: kind }, lights);
   else if (kind === "effect") setAll({ mode: "effect", custom: value }, lights);
   else if (kind === "color" && COLORS[value]) {
     const [hue, saturation] = COLORS[value];

@@ -43,9 +43,21 @@ Pick any color or shade of white, or use one of 12 scenes such as Relax, Savanna
 
 ### Make your own effects
 
-Line up some colors, add movement such as Breathe, Flicker or Lightning, and watch your light follow every change. If you like to code, a few lines can do it too. Finished effects copy as text, so you can send them to a friend.
+Line up some colors, add movement such as Breathe, Flicker or Lightning, and watch your light follow every change. If you like to code, a few lines can do it too. A finished effect fits in a link, so you can send it to a friend.
 
 <img src="docs/editor.webp" alt="The effect editor with a row of colors, a list of movements and a live preview">
+
+### Let the lights follow your music or your screen
+
+A light can move to whatever your computer plays, without a microphone. It can also take on the colors of a game or a film. Every light has its own settings, so the strip behind the monitor can show the picture while the bulb follows the bass. Sound and picture never leave your computer.
+
+<img src="docs/music.webp" alt="The Music tab with a live spectrum along the LEDs, four styles and a row of color palettes">
+
+### Set it once and forget about it
+
+Wake up to a light that brightens over half an hour, and wind down with a dim one at night. The lights can go off when you lock the computer and come back when you return, or change when a game starts.
+
+<img src="docs/automations.webp" alt="Automations for a morning light, a dim evening and stepping away from the computer">
 
 ### Clap to switch the lights
 

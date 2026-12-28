@@ -13,6 +13,8 @@ export const ACTIONS = {
   next: "Go to the next scene",
   nextEffect: "Go to the next effect",
   random: "Pick a random color",
+  music: "Follow the music",
+  screen: "Follow the screen",
 };
 /** Hue and saturation, or a white in mirek. */
 export const COLORS = {
@@ -23,6 +25,25 @@ export const LEVELS = [10, 25, 50, 75, 100];
 
 /** The part after the colon is the id of a scene or an effect, a name from COLORS or a percentage. */
 export type Action = keyof typeof ACTIONS | `${"scene" | "effect" | "color" | "level"}:${string}`;
+/** Something that happens by itself. */
+export type Rule = {
+  id: string;
+  on: boolean;
+  /** At a time, when Windows is locked or unlocked, or when a program opens or closes. */
+  when: "time" | "lock" | "unlock" | "open" | "close";
+  /** Like "07:00". */
+  at: string;
+  /** 0 is Sunday. */
+  days: number[];
+  /** The file name of the program. */
+  app: string;
+  /** `back` brings back the lights from before the lock or the program. */
+  action: Action | "back";
+  /** "all", "lit" for the ones that are on, or the id of one light. */
+  lights: string;
+  /** How long the change takes. 0 is at once. */
+  minutes: number;
+};
 /** `lights` is "all" or the id of one light. */
 export type ClapStep = { action: Action; lights: string };
 /** What 1, 2, 3 and 4 claps do. */
@@ -62,6 +83,7 @@ export type Settings = Appearance & {
   clapSets: ClapSet[];
   /** Listen only between these times, written as "18:00". */
   clapHours: { on: boolean; from: string; to: string };
+  rules: Rule[];
 };
 
 export const DEFAULTS: Settings = {
@@ -69,6 +91,7 @@ export const DEFAULTS: Settings = {
   ...{ startHidden: false, closeQuits: false, offOnQuit: false, onStart: "none", updates: true },
   ...{ claps: false, microphone: "", sensitivity: 50, clapGap: 550, clapSteps: CLAP_SETS[1].steps, clapSets: [] },
   clapHours: { on: false, from: "17:00", to: "23:00" },
+  rules: [],
 };
 
 type Earlier = { oneClap?: Action; twoClaps?: Action; threeClaps?: Action };

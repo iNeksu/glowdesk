@@ -656,6 +656,11 @@ body {
     margin-top: -5px;
     color: rgb(var(--ink) / 0.75);
   }
+  .confirm.calm {
+    margin-block: 8px;
+    border-color: var(--line);
+    background: rgb(var(--ink) / 0.07);
+  }
   .confirm button {
     display: flex;
     align-items: center;
@@ -675,6 +680,10 @@ body {
   }
   .confirm button.danger:hover {
     background: #dd4048;
+  }
+  .confirm button.go {
+    background: color-mix(in srgb, var(--light) 60%, white);
+    color: #15171c;
   }
   .timer,
   .timer-choices {
@@ -783,7 +792,7 @@ body {
     display: grid;
     grid-template-columns: repeat(var(--of), 1fr);
     width: 100%;
-    max-width: 300px;
+    max-width: 420px;
     margin-top: 16px;
     padding: 3px;
     border-radius: 11px;
@@ -812,6 +821,10 @@ body {
     color: var(--muted);
     font-size: 12px;
     font-weight: 520;
+  }
+  /* Six names only fit without their icons. */
+  .tabs:has(button:nth-child(6)) svg {
+    display: none;
   }
   .tabs button[aria-pressed="true"],
   .tabs button:hover {
@@ -1130,6 +1143,128 @@ body {
     cursor: default;
   }
 
+  /* Music and screen */
+
+  .follow-styles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .follow-styles .effect {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 9px;
+    height: auto;
+    padding: 10px 11px;
+    text-align: left;
+  }
+  .follow-styles .effect span {
+    display: grid;
+    gap: 2px;
+  }
+  .follow-styles small {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.35;
+  }
+  .follow-styles [aria-pressed="true"] small {
+    color: inherit;
+    opacity: 0.8;
+  }
+  .follow-palettes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+    gap: 8px 6px;
+  }
+  .follow-palettes button {
+    display: grid;
+    gap: 5px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+  .follow-palettes i {
+    height: 22px;
+    border-radius: 7px;
+    background: var(--art);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+  .follow-palettes button:hover,
+  .follow-palettes [aria-pressed="true"] {
+    color: var(--strong);
+  }
+  .follow-palettes [aria-pressed="true"] i {
+    outline-color: var(--strong);
+  }
+  /* Laid out like the screen itself. */
+  .follow-areas {
+    display: grid;
+    grid-template: "top top top" 44px "left whole right" 1fr "bottom bottom bottom" 44px / 1fr 1.7fr 1fr;
+    gap: 5px;
+    aspect-ratio: 16 / 8;
+    padding: 7px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .follow-areas button {
+    border-radius: 8px;
+    background: rgb(var(--ink) / 0.06);
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+  .follow-areas [data-area="top"] {
+    grid-area: top;
+  }
+  .follow-areas [data-area="left"] {
+    grid-area: left;
+  }
+  .follow-areas [data-area="whole"] {
+    grid-area: whole;
+  }
+  .follow-areas [data-area="right"] {
+    grid-area: right;
+  }
+  .follow-areas [data-area="bottom"] {
+    grid-area: bottom;
+  }
+  .follow-areas button:hover:enabled {
+    background: rgb(var(--ink) / 0.12);
+    color: var(--strong);
+  }
+  .follow-areas [aria-pressed="true"] {
+    background: color-mix(in srgb, var(--light) 60%, white);
+    color: #15171c;
+    font-weight: 600;
+  }
+  .follow :is(.effect, .follow-palettes button, .follow-areas button):disabled {
+    opacity: 0.45;
+  }
+  .follow .screen {
+    margin-top: 0;
+  }
+  .follow .hint {
+    margin: 0;
+  }
+  .follow-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 12px;
+  }
+  .follow-row > span {
+    flex: 1;
+  }
+  .follow-row > svg {
+    width: 14px;
+    height: 14px;
+    color: var(--muted);
+  }
+  .follow-row .field {
+    width: 200px;
+  }
+
   /* Custom effects */
 
   /* The title, the sliders and the preview stay. Only the list under them moves. */
@@ -1221,7 +1356,36 @@ body {
     font-weight: 600;
   }
   .custom-grid .scene-art {
-    background-size: 100% 100%;
+    position: relative;
+    height: 62px;
+    overflow: hidden;
+    background: #08090c;
+    color: #fff;
+    filter: none;
+    box-shadow: none;
+  }
+  .custom-grid canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transition: scale 500ms var(--ease);
+  }
+  .custom-grid .scene:hover:not(:disabled) canvas {
+    scale: 1.12;
+  }
+  /* A bright edge, and a shade that keeps the playing mark readable. */
+  .custom-grid .scene-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(90% 120% at 0 100%, rgb(0 0 0 / 0.4), transparent 55%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  }
+  .custom-grid .bars {
+    position: relative;
+    z-index: 1;
   }
   .editor form {
     display: grid;
@@ -1704,12 +1868,67 @@ body {
     height: 22px;
     border-radius: 6px;
     background: rgb(20 22 27 / 0.55);
-    color: var(--strong);
+    color: #fff;
     opacity: 0;
   }
   .saved:hover > .icon-button,
   .saved > .icon-button:focus-visible {
     opacity: 1;
+  }
+  .saved > .star {
+    right: auto;
+    left: 9px;
+  }
+  .saved > .star[aria-pressed="true"] {
+    opacity: 1;
+  }
+  .saved > .star[aria-pressed="true"] svg {
+    fill: currentColor;
+  }
+  .search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 0 10px;
+    border-radius: 9px;
+    background: rgb(var(--ink) / 0.07);
+  }
+  .search svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: var(--muted);
+  }
+  .search input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    background: transparent;
+    font-size: 12.5px;
+  }
+  .search:focus-within {
+    outline: 2px solid var(--strong);
+  }
+  .search input:focus {
+    outline: none;
+  }
+  .nothing {
+    padding: 18px 0;
+    text-align: center;
+  }
+  .sheet.import {
+    width: min(360px, 92vw);
+  }
+  .import .custom-grid .scene-art {
+    height: 96px;
+    margin: 12px 0;
+    border-radius: 12px;
+  }
+  .import p {
+    margin-bottom: 14px;
+    color: var(--muted);
+    font-size: 12.5px;
   }
   .bring-back {
     grid-column: 1 / -1;
@@ -2173,6 +2392,107 @@ body {
   }
   .claps .level {
     width: 160px;
+  }
+  .rule {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .rule > svg {
+    width: 16px;
+    height: 16px;
+    margin-top: 7px;
+    color: var(--muted);
+  }
+  .rule > div:first-of-type {
+    display: grid;
+    gap: 7px;
+  }
+  .rule[data-off="true"] > :not(.rule-tools) {
+    opacity: 0.5;
+  }
+  .rule-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .rule-line .field {
+    flex: 1 1 130px;
+    min-width: 0;
+    color-scheme: inherit;
+  }
+  .rule-line input.field {
+    flex: 0 0 auto;
+    width: auto;
+  }
+  .rule-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+  }
+  .rule .hint {
+    margin: 0;
+  }
+  .days {
+    display: flex;
+    gap: 3px;
+  }
+  .days button {
+    width: 27px;
+    height: 27px;
+    margin-block: auto;
+    border-radius: 50%;
+    background: rgb(var(--ink) / 0.06);
+    color: var(--muted);
+    font-size: 10.5px;
+  }
+  .days [aria-pressed="true"] {
+    background: color-mix(in srgb, var(--light) 45%, transparent);
+    color: var(--strong);
+  }
+  .rule-ideas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .rule-ideas button {
+    display: flex;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 11px;
+    background: rgb(var(--ink) / 0.06);
+    text-align: left;
+  }
+  .rule-ideas button:hover {
+    background: rgb(var(--ink) / 0.12);
+  }
+  .rule-ideas svg {
+    flex: none;
+    width: 17px;
+    height: 17px;
+    margin-top: 1px;
+  }
+  .rule-ideas span {
+    display: grid;
+    gap: 2px;
+    font-size: 12.5px;
+  }
+  .rule-ideas small {
+    color: var(--muted);
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  @media (max-width: 620px) {
+    .rule {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .rule > svg {
+      display: none;
+    }
   }
   .hours {
     display: flex;

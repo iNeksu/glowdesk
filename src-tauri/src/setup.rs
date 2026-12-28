@@ -40,6 +40,9 @@ const UNINSTALL: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Unin
 const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 /// The single instance plugin holds this while Glowdesk runs.
 const RUNNING: PCWSTR = w!("io.github.glowdesk-sim");
+/// How links to shared effects start. Matches share.ts.
+const LINK: &str = "glowdesk:";
+const LINKS: PCWSTR = w!("Software\\Classes\\glowdesk");
 const DATA: &str = "io.github.glowdesk";
 
 type Result<T> = std::result::Result<T, String>;
@@ -58,8 +61,16 @@ pub fn version() -> &'static str {
     })
 }
 
+/// The shared effect in the arguments, if Windows started Glowdesk for a link.
+pub fn link(arguments: &[String]) -> Option<String> {
+    let first = arguments.get(1)?;
+    first.starts_with(LINK).then(|| first.clone())
+}
+
 pub fn has(argument: &str) -> bool {
-    env::args().any(|given| given == argument)
+    // A web page decides what is in a link, so nothing in it may count as an argument.
+    let arguments: Vec<_> = env::args().collect();
+    link(&arguments).is_none() && arguments.iter().any(|given| given == argument)
 }
 
 fn folder(variable: &str) -> PathBuf {
@@ -158,6 +169,18 @@ fn set_text(key: PCWSTR, name: PCWSTR, value: &str) -> Result<()> {
         .map_err(text)
 }
 
+/// Lets links to shared effects open Glowdesk.
+fn register_links(exe: &Path) -> Result<()> {
+    let command = w!("Software\\Classes\\glowdesk\\shell\\open\\command");
+    set_text(LINKS, PCWSTR::null(), "URL:Glowdesk effect")?;
+    set_text(LINKS, w!("URL Protocol"), "")?;
+    set_text(
+        command,
+        PCWSTR::null(),
+        &format!("\"{}\" \"%1\"", exe.display()),
+    )
+}
+
 /// The entry in the installed apps.
 fn register(exe: &Path) -> Result<()> {
     let path = exe.display();
@@ -246,6 +269,7 @@ fn install(on_desktop: Option<bool>, autostart: Option<bool>) -> Result<()> {
         }
     }
     register(&exe)?;
+    register_links(&exe)?;
     autostart.map_or(Ok(()), |on| set_autostart(&exe, on))
 }
 
@@ -265,7 +289,9 @@ fn uninstall(data_too: bool) -> Result<()> {
     if started_with_windows().is_some_and(|command| command.to_lowercase().contains(&path)) {
         set_autostart(&exe, false)?;
     }
-    let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, UNINSTALL) };
+    for key in [UNINSTALL, LINKS] {
+        let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, key) };
+    }
     if data_too {
         for data in [
             folder("APPDATA").join(DATA),
@@ -386,6 +412,18 @@ pub fn settle() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_a_link_only_where_windows_puts_it() {
+        let arguments = |list: &[&str]| list.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+        let opened = arguments(&["Glowdesk.exe", "glowdesk:effect/abc", "--uninstall"]);
+        assert_eq!(link(&opened).as_deref(), Some("glowdesk:effect/abc"));
+        assert_eq!(
+            link(&arguments(&["Glowdesk.exe", "--quit", "glowdesk:x"])),
+            None
+        );
+        assert_eq!(link(&arguments(&["Glowdesk.exe"])), None);
+    }
 
     #[test]
     fn knows_the_installer_by_its_name() {

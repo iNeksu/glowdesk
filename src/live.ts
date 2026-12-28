@@ -2,6 +2,7 @@ import { toRgb } from "./color.ts";
 import { findCustom } from "./custom.ts";
 import { effectName } from "./effects.ts";
 import { compile, type CustomEffect, type Sampler } from "./engine.ts";
+import { MUSIC, paletteOf, shownBy } from "./follow.ts";
 import { placeOf, type Light, type Look } from "./lights.ts";
 import { runsAlong } from "./gallery.ts";
 import { swatch } from "./swatch.ts";
@@ -42,7 +43,7 @@ function fromName(name: string) {
 }
 
 const samplers = new WeakMap<CustomEffect, Sampler>();
-function samplerOf(effect: CustomEffect) {
+export function samplerOf(effect: CustomEffect) {
   let sampler = samplers.get(effect);
   if (!sampler) samplers.set(effect, (sampler = compile(effect)));
   return sampler;
@@ -65,6 +66,12 @@ export function colorsAt(effect: CustomEffect, { t, i, n }: ReturnType<typeof pl
 
 /** What the light shows at this moment, from its first LED to its last. */
 export function colorsNow(light: Light): string[] {
+  if (light.mode === "music" || light.mode === "screen") {
+    const now = shownBy(light.id)?.colors;
+    // A few are enough for a gradient this small.
+    if (now?.length) return now.filter((_, led) => led % 3 === 0).map((rgb) => `rgb(${rgb.join(" ")})`);
+    return colorsOfLook(light);
+  }
   if (light.mode !== "effect") return [swatch(light)];
   const effect = findCustom(light.custom, light.modes);
   if (!effect) return fromName(effectName(light));
@@ -81,6 +88,11 @@ export function colorsNow(light: Light): string[] {
 
 /** The colors of a look that is not playing right now. */
 export function colorsOfLook(look: Look): string[] {
+  if (look.mode === "music") {
+    const { hue = 0, saturation = 0, music = MUSIC } = look;
+    return paletteOf(music.palette, { hue, saturation }).map((rgb) => `rgb(${rgb.join(" ")})`);
+  }
+  if (look.mode === "screen") return RAINBOW;
   const effect = look.mode === "effect" && findCustom(look.custom ?? "");
   if (!effect || effect.kind === "list") return [swatch(look)];
   const sampler = samplerOf(effect);

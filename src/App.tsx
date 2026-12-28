@@ -1,19 +1,24 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { BookmarkPlus, CircleArrowUp, CircleHelp, Lamp, Lightbulb, Minus, Play, Plus, Power, RotateCw, Search, Settings as Gear, Square, Timer, TimerOff, Trash2, Undo2, X } from "lucide-react";
+import { BookmarkPlus, CircleArrowUp, CircleHelp, Lamp, Lightbulb, Minus, Play, Plus, Power, RefreshCw, RotateCw, Search, Settings as Gear, Square, Timer, TimerOff, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import AddLight from "./AddLight.tsx";
+import ImportEffect from "./ImportEffect.tsx";
 import Help from "./Help.tsx";
 import Settings, { InstallButton } from "./Settings.tsx";
 import { Summary } from "./Status.tsx";
 import { playScene, targetsOf } from "./actions.ts";
 import { newest, settingsOpen } from "./background.ts";
 import { change, findPcLights, retryNow, useLights, type Light, type Look } from "./lights.ts";
-import { addScene, bringBack, capture, hiddenCount, isActive, looksFor, removeScene, scenesOf, tintsOf, useScenes, type Scene } from "./scenes.ts";
+import { addScene, bringBack, capture, hiddenCount, isActive, looksFor, removeScene, replaceScene, savedAs, scenesOf, tintsOf, useScenes, type Scene } from "./scenes.ts";
+import type { CustomEffect } from "./engine.ts";
 import { useSettings } from "./settings.ts";
+import { readShared } from "./share.ts";
 import Stage, { RemoveButton } from "./Stage.tsx";
 import Live from "./Live.tsx";
 import { MenuHost, menuOf } from "./Menu.tsx";
-import { css, isOn, KindIcon, Orb, toast, Toasts, Toggle } from "./ui.tsx";
+import { css, isOn, KindIcon, Orb, Replace, toast, Toasts, Toggle } from "./ui.tsx";
 
 const ALL = "all";
 
@@ -38,6 +43,20 @@ export default function App() {
   const [removing, setRemoving] = useState({ id: "", count: 0 });
   const [adding, setAdding] = useState(false);
   const [helping, setHelping] = useState(false);
+  /** An effect from a link that Glowdesk was opened with. */
+  const [shared, setShared] = useState<CustomEffect>();
+  useEffect(() => {
+    const open = async () => {
+      const link = await invoke<string | null>("opened_link");
+      if (!link) return;
+      const effect = await readShared(link);
+      if (effect) setShared(effect);
+      else toast("That link does not hold a Glowdesk effect");
+    };
+    open();
+    const listening = listen("link", open);
+    return () => void listening.then((stop) => stop());
+  }, []);
   const ready = lights.filter((light) => light.status === "ready");
   const lit = ready.filter((light) => light.on);
   const single = lights.find(({ id }) => id === selected) ?? (lights.length === 1 ? lights[0] : undefined);
@@ -184,6 +203,7 @@ export default function App() {
       {settingsShown && <Settings onClose={() => settingsOpen.set(false)} />}
       {adding && <AddLight onClose={() => setAdding(false)} />}
       {helping && <Help onClose={() => setHelping(false)} />}
+      {shared && <ImportEffect key={shared.id} effect={shared} onClose={() => setShared(undefined)} />}
       <Toasts />
       <MenuHost />
     </Live>
@@ -303,6 +323,9 @@ function Scenes({ ready, selected, only }: { ready: Light[]; selected?: Light; o
   const targets = selected ? ready.filter(({ id }) => id === selected.id) : ready;
   const deleted = hiddenCount();
   const [naming, setNaming] = useState(false);
+  /** The scene to ask about, and whether its name was typed again. */
+  const [taken, setTaken] = useState<Scene | null>(null);
+  useEffect(() => setTaken(null), [selected?.id]);
 
   const card = (scene: Scene) => {
     const lights = selected ? targets : targetsOf(scene, ready);
@@ -317,6 +340,13 @@ function Scenes({ ready, selected, only }: { ready: Light[]; selected?: Light; o
         onContextMenu={menuOf(scene.name, () => [
           { label: "Use this scene", icon: <Play />, disabled: !usable(lights), run: () => playScene(scene, lights) },
           !!selected && !only && !!scene.looks && { label: "Use on all lights", icon: <Lamp />, disabled: !ready.length, run: () => playScene(scene) },
+          !scene.looks && {
+            ...{ label: "Replace with how it looks now", icon: <RefreshCw />, disabled: !targets.length },
+            run: () => {
+              setNaming(false);
+              setTaken(scene);
+            },
+          },
           { label: "Delete", icon: <Trash2 />, danger: true, run: remove },
         ])}
       >
@@ -352,7 +382,10 @@ function Scenes({ ready, selected, only }: { ready: Light[]; selected?: Light; o
           title={saveLabel}
           aria-expanded={naming}
           disabled={!targets.length}
-          onClick={() => setNaming(!naming)}
+          onClick={() => {
+            setTaken(null);
+            setNaming(!naming);
+          }}
           className="icon-button"
         >
           <BookmarkPlus />
@@ -365,8 +398,10 @@ function Scenes({ ready, selected, only }: { ready: Light[]; selected?: Light; o
             event.preventDefault();
             const name = String(new FormData(event.currentTarget).get("name")).trim();
             if (!name) return;
-            addScene({ id: crypto.randomUUID(), name, byLight: capture(targets), light: selected?.id });
             setNaming(false);
+            const old = savedAs(name, selected?.id);
+            if (old) return setTaken(old);
+            addScene({ id: crypto.randomUUID(), name, byLight: capture(targets), light: selected?.id });
             toast(`Saved ${name}`);
           }}
         >
@@ -381,6 +416,20 @@ function Scenes({ ready, selected, only }: { ready: Light[]; selected?: Light; o
           />
           <button className="primary">Save</button>
         </form>
+      )}
+      {taken && (
+        <Replace
+          key={taken.id}
+          name={taken.name}
+          onCancel={() => setTaken(null)}
+          onReplace={() => {
+            // With one light left, a scene for all lights can be in the list too.
+            toast(`Replaced ${taken.name}`, replaceScene(taken, { ...taken.byLight, ...capture(targets) }));
+            setTaken(null);
+          }}
+        >
+          It takes on how {selected ? selected.name : "all lights"} {selected ? "looks" : "look"} now. Claps and automations that use it keep working.
+        </Replace>
       )}
       <ul className="scene-grid">
         {scenesOf(selected?.id, only).map(card)}

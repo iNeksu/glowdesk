@@ -1,4 +1,4 @@
-import { Bluetooth, CodeXml, Cpu, Hand, Rainbow, Share2, SlidersHorizontal, Sparkles, X, type LucideIcon } from "lucide-react";
+import { AudioLines, Bluetooth, CalendarClock, CodeXml, Cpu, Hand, Rainbow, Share2, SlidersHorizontal, Sparkles, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { MOTIONS } from "./engine.ts";
 import { REFERENCE } from "./reference.ts";
@@ -30,6 +30,31 @@ const TOPICS: { id: string; icon: LucideIcon; title: string; body: ReactNode }[]
         <p>Effects are built into the light and keep running without Glowdesk. Custom effects are sent by Glowdesk moment by moment. They play with the window closed to the tray and stop when you quit.</p>
         <p>The Speed slider at 50% plays an effect at the times it was made with. The ends are 4 times slower and 4 times faster. Brightness sets the brightest point.</p>
         <p>Brightness never flashes more than 3 times a second, whatever the settings.</p>
+      </>
+    ),
+  },
+  {
+    id: "follow",
+    icon: AudioLines,
+    title: "Music and Screen",
+    body: (
+      <>
+        <p>In the Music tab, a light follows what this computer plays. In the Screen tab, it takes on the colors of a game or a film. Every light has its own settings, so one can follow the bass while another one shows the left edge of the screen.</p>
+        <p>Turn up Smooth for calmer changes. Lights with single LEDs spread the sound or the picture along them. If it runs the wrong way, use Start from the other end.</p>
+        <p>Nothing is recorded, saved or sent. Some streaming services block the picture, and their films show up black.</p>
+        <p>Both use a little of the computer's power, and stop when you pick another color, scene or effect.</p>
+      </>
+    ),
+  },
+  {
+    id: "automations",
+    icon: CalendarClock,
+    title: "Automations",
+    body: (
+      <>
+        <p>Under Settings, Automations, Glowdesk can change the lights at a time, when you lock or unlock the computer, or when a program opens or closes. Start from a ready one and change it.</p>
+        <p>Over 30 minutes makes the change slow, like a sunrise. If you change the brightness yourself meanwhile, Glowdesk leaves that light alone.</p>
+        <p>They run while Glowdesk is open, also next to the clock. If the computer slept through a time by more than 5 minutes, that one is skipped.</p>
       </>
     ),
   },
@@ -119,7 +144,7 @@ const TOPICS: { id: string; icon: LucideIcon; title: string; body: ReactNode }[]
     id: "share",
     icon: Share2,
     title: "Sharing",
-    body: <p>Copy in the editor puts an effect on the clipboard as text. Send it to someone, or paste one you got with Paste an effect in the Custom tab.</p>,
+    body: <p>Right-click an effect and choose Copy a link to share. The link holds the whole effect. Whoever opens it can add the effect to Glowdesk with one click, or paste the link with Paste an effect in the Custom tab.</p>,
   },
 ];
 

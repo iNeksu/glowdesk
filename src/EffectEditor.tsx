@@ -4,13 +4,13 @@ import {
   Blend,
   CircleHelp,
   CodeXml,
-  Copy,
   CopyPlus,
   Dices,
   Droplet,
   Flame,
   Gauge,
   HeartPulse,
+  Link2,
   ListVideo,
   LoaderPinwheel,
   Palette,
@@ -37,7 +37,7 @@ import Help from "./Help.tsx";
 import Preview from "./Preview.tsx";
 import { CodeError, compileCode } from "./code.ts";
 import { fromRgb, toRgbBytes } from "./color.ts";
-import { DRAFT, getOwn, MAX_CODE, MAX_ITEMS, MAX_NAME, MAX_STOPS, setDraft, storeOwn, useOwn } from "./custom.ts";
+import { DRAFT, getOwn, MAX_CODE, MAX_ITEMS, MAX_NAME, MAX_STOPS, sameName, setDraft, storeOwn, useOwn } from "./custom.ts";
 import { effectGroups } from "./effects.ts";
 import {
   EASES,
@@ -55,25 +55,16 @@ import {
 } from "./engine.ts";
 import { all, change, useLights, type Light, type Look } from "./lights.ts";
 import { DIRECTIONS, MIX_COLORS, mixOf, SMOOTH_SPEED, STYLE_NAMES, type Direction, type MixColor, type Style } from "./mix.ts";
+import { PALETTES } from "./palettes.ts";
 import { REFERENCE } from "./reference.ts";
 import { capture } from "./scenes.ts";
-import { css, Slider, swatch, toast } from "./ui.tsx";
+import { linkTo } from "./share.ts";
+import { css, Replace, Slider, swatch, toast } from "./ui.tsx";
 
 const tint = ({ hue, saturation }: Pick<Stop, "hue" | "saturation">) => swatch({ mode: "color", hue, saturation });
 const dimmed = (stop: Stop) => `color-mix(in srgb, ${tint(stop)} ${25 + stop.brightness * 0.75}%, #14161b)`;
 const hex = (stop: Stop) => `#${toRgbBytes(stop).map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 const between = (min: number, max: number) => Math.round(min + Math.random() * (max - min));
-
-const PALETTES: Record<string, [hue: number, saturation: number][]> = {
-  Sunset: [[12, 95], [32, 90], [340, 80], [285, 70]],
-  Ocean: [[190, 85], [215, 95], [170, 75], [235, 90]],
-  Forest: [[110, 80], [145, 85], [75, 80], [165, 70]],
-  Neon: [[310, 100], [185, 100], [265, 100], [60, 100]],
-  Pastel: [[340, 40], [200, 40], [265, 38], [45, 45]],
-  Fire: [[2, 100], [18, 100], [34, 95], [350, 100]],
-  Ice: [[195, 45], [210, 70], [185, 25], [225, 60]],
-  Candy: [[330, 85], [285, 70], [190, 75], [48, 85]],
-};
 
 const KINDS = {
   visual: { label: "Visual", icon: Palette },
@@ -107,9 +98,9 @@ export function removeEffect({ id, name }: CustomEffect) {
 }
 
 export const copyEffect = (effect: CustomEffect) =>
-  navigator.clipboard
-    .writeText(JSON.stringify({ ...effect, id: undefined }))
-    .then(() => toast("Copied. Paste it anywhere to share it"))
+  linkTo(effect)
+    .then((link) => navigator.clipboard.writeText(link))
+    .then(() => toast("Copied a link. Send it to anyone who has Glowdesk"))
     .catch(() => toast("Windows did not allow access to the clipboard"));
 
 export default function EffectEditor({ effect, light, live, onPreview, onClose }: Props) {
@@ -121,6 +112,8 @@ export default function EffectEditor({ effect, light, live, onPreview, onClose }
   const [previewing] = useState(live);
   const [before] = useState(() => capture(lights.filter(({ status }) => status === "ready")));
   const [helping, setHelping] = useState(false);
+  /** Another effect that already has the name. */
+  const [taken, setTaken] = useState<CustomEffect | undefined>();
 
   /** One draft for each way of making an effect, so switching between them loses nothing. */
   const [drafts, setDrafts] = useState<{ [K in Kind]: Extract<CustomEffect, { kind: K }> }>(() => {
@@ -203,12 +196,17 @@ export default function EffectEditor({ effect, light, live, onPreview, onClose }
     onClose();
   }
 
-  function save() {
+  function save(replace?: CustomEffect) {
     if (problem) return toast(`Line ${problem.line}: ${problem.message}`);
-    const saved = { ...draft, name: name.trim(), id: isOwn ? effect.id : crypto.randomUUID() };
-    storeOwn(isOwn ? own.map((old) => (old.id === saved.id ? saved : old)) : [saved, ...own]);
-    for (const { id, on } of affected(saved.id)) if (on) change(id, { mode: "effect", custom: saved.id });
-    toast(`Saved ${saved.name}`);
+    const same = sameName(name, isOwn ? effect.id : undefined);
+    if (same && !replace) return setTaken(same);
+    // The replaced one lends its id, so scenes and claps that use it play the new one.
+    const saved = { ...draft, name: name.trim(), id: replace?.id ?? (isOwn ? effect.id : crypto.randomUUID()) };
+    const playing = [...affected(saved.id), ...(isOwn ? affected(effect.id) : [])];
+    const others = own.filter(({ id }) => id !== effect.id || id === saved.id);
+    storeOwn(others.some(({ id }) => id === saved.id) ? others.map((old) => (old.id === saved.id ? saved : old)) : [saved, ...others]);
+    for (const { id, on } of playing) if (on) change(id, { mode: "effect", custom: saved.id });
+    toast(`${replace ? "Replaced" : "Saved"} ${saved.name}`, replace && (() => storeOwn(own)));
     onClose();
   }
 
@@ -263,7 +261,7 @@ export default function EffectEditor({ effect, light, live, onPreview, onClose }
           />
           <IconButton label="Undo" disabled={!past.length} onClick={undo} icon={<Undo2 />} />
           <IconButton label="Redo" disabled={!future.length} onClick={redo} icon={<Redo2 />} />
-          <IconButton label="Copy as text" onClick={copy} icon={<Copy />} />
+          <IconButton label="Copy a link to share" onClick={copy} icon={<Link2 />} />
           <IconButton label="Help" onClick={() => setHelping(true)} icon={<CircleHelp />} />
           <IconButton label="Close without saving" onClick={cancel} icon={<X />} />
         </header>
@@ -286,6 +284,11 @@ export default function EffectEditor({ effect, light, live, onPreview, onClose }
         {draft.kind === "code" && <Code draft={draft} problem={problem} edit={edit} />}
         {draft.kind === "list" && <Sequence draft={draft} light={light} edit={edit} />}
 
+        {taken && (
+          <Replace name={taken.name} onCancel={() => setTaken(undefined)} onReplace={() => save(taken)}>
+            You already have an effect with this name. Replacing it also changes it in your scenes.
+          </Replace>
+        )}
         <footer className="editor-row editor-foot">
           {isOwn && (
             <button type="button" className="link danger" onClick={remove}>

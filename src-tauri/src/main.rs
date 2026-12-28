@@ -4,15 +4,19 @@ mod asus;
 mod ble;
 mod board;
 mod controllers;
+mod follow;
 mod hue;
+mod music;
 mod openrgb;
 mod pc;
 mod player;
+mod screen;
 mod setup;
 mod sound;
 mod strip;
 mod tray;
 mod update;
+mod watch;
 
 use serde::{Deserialize, Serialize};
 use std::{
@@ -20,9 +24,11 @@ use std::{
     fs,
     io::ErrorKind,
     path::PathBuf,
-    sync::{atomic::Ordering, Arc, Mutex},
+    sync::{atomic::Ordering, mpsc::Sender, Arc, Mutex},
 };
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, Webview, WindowEvent};
+
+pub type Rgb = [u8; 3];
 
 /// Some or all of a light's state. A light reports only the active one of its color fields.
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
@@ -127,8 +133,23 @@ impl Light {
 #[derive(Default)]
 struct Saving(Mutex<()>);
 
+/// What keeps changing a light.
+enum Running {
+    Effect(player::Player),
+    Follow(follow::Follow),
+}
+
+impl Running {
+    fn stop(self) {
+        match self {
+            Running::Effect(player) => player.stop(),
+            Running::Follow(follow) => follow.stop(),
+        }
+    }
+}
+
 #[derive(Default)]
-struct Players(Mutex<HashMap<String, player::Player>>);
+struct Players(Mutex<HashMap<String, Running>>);
 
 impl Players {
     fn stop(&self, id: &str) {
@@ -291,7 +312,7 @@ fn play(
     let light = lights.get(&id)?;
     let mut players = players.0.lock().unwrap();
     let mut list = frames;
-    if let Some(player) = players.get(&id) {
+    if let Some(Running::Effect(player)) = players.get(&id) {
         match player.send(player::Frames { list, append }) {
             Ok(()) => return Ok(()),
             Err(unused) => list = unused,
@@ -301,20 +322,106 @@ fn play(
         // The effect was stopped while these were on the way.
         return Ok(());
     }
-    let (failed, low) = ((app.clone(), id.clone()), (app, id.clone()));
-    let write = move |update: &Update| {
+    if let Some(old) = players.remove(&id) {
+        old.stop();
+    }
+    let write = streamer(light, app.clone(), id.clone());
+    let event_id = id.clone();
+    let refill = move || {
+        let _ = app.emit("refill", &event_id);
+    };
+    let player = player::Player::start(list, write, refill);
+    players.insert(id, Running::Effect(player));
+    Ok(())
+}
+
+/// Sends changes to a light. When one fails, the interface reconnects the light and starts again.
+fn streamer(light: Arc<Light>, app: AppHandle, id: String) -> impl FnMut(&Update) -> bool + Send {
+    move |update| {
         let written = light.stream(update).is_ok();
         if !written {
-            // The interface reconnects the light and starts the effect again.
-            let _ = failed.0.emit("disconnected", &failed.1);
+            let _ = app.emit("disconnected", &id);
         }
         written
+    }
+}
+
+#[derive(Clone, Serialize)]
+struct Following {
+    id: String,
+    #[serde(flatten)]
+    shown: follow::Shown,
+}
+
+/// Lets the light follow the music or the screen until something else changes it. Emits `following`
+/// with the present colors while the window is open.
+#[tauri::command(async)]
+fn follow(
+    id: String,
+    options: follow::Options,
+    app: AppHandle,
+    lights: State<Lights>,
+    players: State<Players>,
+) -> Result<(), String> {
+    let light = lights.get(&id)?;
+    let mut players = players.0.lock().unwrap();
+    if let Some(Running::Follow(follow)) = players.get(&id) {
+        if follow.tune(&options) {
+            return Ok(());
+        }
+    }
+    if let Some(old) = players.remove(&id) {
+        old.stop();
+    }
+    let leds = match &*light {
+        Light::Hue(_) => None,
+        Light::Strip(_) => Some(1),
+        Light::Pc(part) => Some(part.describe().points as usize),
     };
-    let refill = move || {
-        let _ = low.0.emit("refill", &low.1);
+    let write = streamer(light, app.clone(), id.clone());
+    let event_id = id.clone();
+    let show = move |shown| {
+        if self::shown(&app) {
+            let id = event_id.clone();
+            let _ = app.emit_to("main", "following", Following { id, shown });
+        }
     };
-    players.insert(id, player::Player::start(list, write, refill));
+    let follow = follow::Follow::start(options, leds, write, show);
+    players.insert(id, Running::Follow(follow));
     Ok(())
+}
+
+#[tauri::command(async)]
+fn monitors() -> Result<Vec<screen::Monitor>, String> {
+    screen::monitors().map_err(text)
+}
+
+#[derive(Default)]
+struct Watching(Mutex<Option<Sender<()>>>);
+
+/// Emits `seen` when Windows is locked or unlocked, and when one of the programs opens or closes.
+#[tauri::command(async)]
+fn watch_computer(on: bool, apps: Vec<String>, app: AppHandle, watching: State<Watching>) {
+    *watching.0.lock().unwrap() = on.then(|| {
+        watch::start(apps, move |seen| {
+            let _ = app.emit_to("main", "seen", seen);
+        })
+    });
+}
+
+/// The file names of the programs that have a window right now.
+#[tauri::command(async)]
+fn open_apps() -> Vec<String> {
+    watch::apps()
+}
+
+#[derive(Default)]
+struct Link(Mutex<Option<String>>);
+
+/// The shared effect that Glowdesk was opened with. Returns it once.
+#[tauri::command]
+fn opened_link(link: State<Link>) -> Option<String> {
+    link.0.lock().unwrap().take()
 }
 
 /// Stores the name in the bulb, so other apps see it too.
@@ -486,7 +593,11 @@ fn main() {
     tauri::Builder::default()
         // A second copy would fight the first one for the lights.
         .plugin(tauri_plugin_single_instance::init(|app, arguments, _| {
-            if arguments.iter().any(|argument| argument == "--quit") {
+            if let Some(link) = setup::link(&arguments) {
+                show(app);
+                *app.state::<Link>().0.lock().unwrap() = Some(link);
+                let _ = app.emit_to("main", "link", ());
+            } else if arguments.iter().any(|argument| argument == "--quit") {
                 app.exit(0)
             } else {
                 show(app)
@@ -497,9 +608,14 @@ fn main() {
         .manage(Saving::default())
         .manage(Hearing::default())
         .manage(Newest::default())
+        .manage(Watching::default())
+        .manage(Link(Mutex::new(setup::link(
+            &std::env::args().collect::<Vec<_>>(),
+        ))))
         .setup(|app| {
             tray::create(app.handle())?;
-            if setting(app.handle(), "startHidden") {
+            let linked = app.state::<Link>().0.lock().unwrap().is_some();
+            if setting(app.handle(), "startHidden") && !linked {
                 wake_page(app.handle(), false);
             } else {
                 show(app.handle());
@@ -540,6 +656,11 @@ fn main() {
             microphones,
             check,
             play,
+            follow,
+            monitors,
+            watch_computer,
+            open_apps,
+            opened_link,
             rename_bulb,
             load,
             save,

@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { act, namedScenes, playScene, setAll } from "./actions.ts";
 import { all, change, onLights } from "./lights.ts";
 import { artOfScene, getScenes, onScenes } from "./scenes.ts";
+import { checkTimes, onSeen, toWatch, type Seen } from "./rules.ts";
 import { changeSettings, getSettings, inHours, onSettings, type Settings } from "./settings.ts";
 import { applyAppearance } from "./theme.ts";
 import { accentOf, colorsNow, gradient, softColors } from "./live.ts";
@@ -90,6 +91,15 @@ function hear() {
   if (!on) heard.set({ ...SILENCE, resting: claps });
   invoke("listen", { on, microphone, sensitivity, gap: clapGap });
 }
+
+let watching = JSON.stringify(toWatch([]));
+/** Tells Rust which programs the automations are about. */
+function watch() {
+  const wanted = toWatch(getSettings().rules);
+  if (JSON.stringify(wanted) === watching) return;
+  watching = JSON.stringify(wanted);
+  invoke("watch_computer", wanted);
+}
 export const settingsOpen = signal(false);
 
 export async function checkUpdate() {
@@ -100,7 +110,7 @@ export async function checkUpdate() {
 const DAY = 24 * 3600_000;
 const START_ACTION_AFTER = 6000;
 
-/** Everything that works without the window: claps, the tray menu, updates. */
+/** Everything that works without the window: claps, automations, the tray menu, updates. */
 export async function startBackground() {
   let applied: Settings | undefined;
   const apply = () => {
@@ -108,12 +118,15 @@ export async function startBackground() {
     applyAppearance(now);
     if (now.size !== applied?.size) getCurrentWebview().setZoom(now.size / 100);
     hear();
+    watch();
     applied = now;
     tellTray();
   };
   apply();
   onSettings(apply);
   setInterval(hear, 10_000);
+  setInterval(checkTimes, 5000);
+  await listen<Seen>("seen", ({ payload }) => onSeen(payload));
   onLights(tellTray);
   onScenes(tellTray);
 
@@ -150,6 +163,6 @@ export async function startBackground() {
 
 export function resetSettings(defaults: Settings) {
   const before = getSettings();
-  changeSettings({ ...defaults, clapSets: before.clapSets });
+  changeSettings({ ...defaults, clapSets: before.clapSets, rules: before.rules });
   toast("Settings are back to the start", () => changeSettings(before));
 }

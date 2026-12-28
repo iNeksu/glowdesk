@@ -77,20 +77,30 @@ const listeners = new Set<() => void>();
 
 export const getOwn = () => own;
 
+/** The user's effect with this name, apart from the one with `id`. */
+export const sameName = (name: string, id?: string) =>
+  own.find((effect) => effect.id !== id && effect.name.toLowerCase() === name.trim().toLowerCase());
+
 export function storeOwn(effects: CustomEffect[]) {
   own = effects;
   save("effects", own);
   listeners.forEach((notify) => notify());
 }
 
-export const useOwn = () =>
-  useSyncExternalStore(
-    (notify) => {
-      listeners.add(notify);
-      return () => listeners.delete(notify);
-    },
-    getOwn,
-  );
+const onOwn = (notify: () => void) => {
+  listeners.add(notify);
+  return () => void listeners.delete(notify);
+};
+export const useOwn = () => useSyncExternalStore(onOwn, getOwn);
+
+/** The ids of effects that the user marked with a star. */
+let favorites = load<string[]>("favorites", []);
+export function toggleFavorite(id: string) {
+  favorites = favorites.includes(id) ? favorites.filter((other) => other !== id) : [...favorites, id];
+  save("favorites", favorites);
+  listeners.forEach((notify) => notify());
+}
+export const useFavorites = () => useSyncExternalStore(onOwn, () => favorites);
 
 /** The effect with this id. Effects made of built-in modes only suit lights that have the same ones. */
 export function findCustom(id: string, modes?: string) {

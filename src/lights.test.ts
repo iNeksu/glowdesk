@@ -79,6 +79,17 @@ test("a custom effect plays, keeps playing after a dropped connection, and gives
   assert.equal(sent.at(-1)![1].update.brightness, 100);
 });
 
+test("a light that follows the music takes its own options and gives way to a color", async () => {
+  await change("b", { mode: "music", brightness: 80 });
+  const [command, { options }] = sent.at(-1)!;
+  assert.deepEqual([command, options.source, options.brightness, options.interval], ["follow", "music", 80, 200]);
+  assert.ok(options.colors.length > 1 && options.colors.flat().every((v: number) => v >= 0 && v <= 255));
+  await change("b", { mode: "screen", screen: { monitor: "", area: "left", smooth: 0, reverse: true } });
+  assert.deepEqual([sent.at(-1)![1].options.source, sent.at(-1)![1].options.area], ["screen", [0, 0, 0.25, 1]]);
+  await change("b", { mode: "color" });
+  assert.deepEqual([sent.at(-1)![0], sent.at(-1)![1].update.brightness], ["set_light", 80]);
+});
+
 test("a scene with a deleted effect only sets the brightness", async () => {
   await change("b", { on: true, mode: "effect", custom: "deleted", brightness: 60 });
   assert.deepEqual(sent.at(-1)![1].update, { on: true, brightness: 60 });

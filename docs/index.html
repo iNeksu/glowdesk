@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>An effect for Glowdesk</title>
+    <meta name="description" content="Open this light effect in Glowdesk, a free Windows app for bulbs, LED strips and PC lights." />
+    <meta property="og:title" content="A light effect for Glowdesk" />
+    <meta property="og:description" content="Open it in Glowdesk, a free Windows app for bulbs, LED strips and PC lights." />
+    <link rel="icon" href="icon.svg" />
+    <style>
+      :root {
+        color-scheme: dark;
+        font: 16px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+        color: #dfe3ec;
+        background: #101217;
+      }
+      body {
+        display: grid;
+        align-content: center;
+        justify-items: start;
+        gap: 18px;
+        box-sizing: border-box;
+        min-height: 100vh;
+        max-width: 34rem;
+        margin: 0 auto;
+        padding: 2rem 1.5rem;
+      }
+      img {
+        width: 56px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 2.1rem;
+        font-weight: 640;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        color: #fff;
+        overflow-wrap: anywhere;
+      }
+      p {
+        margin: 0;
+        color: #a5acbb;
+      }
+      a {
+        color: #ffb87a;
+      }
+      .open {
+        padding: 0.7rem 1.4rem;
+        border-radius: 12px;
+        background: #ffb87a;
+        color: #15171c;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .open:hover {
+        background: #ffcb9d;
+      }
+      :focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 3px;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <img src="icon.svg" alt="" />
+    <h1 id="title">Glowdesk</h1>
+    <p id="about">A free Windows app for Philips Hue bulbs, LED strips and the lights in your computer.</p>
+    <a id="open" class="open" hidden>Open in Glowdesk</a>
+    <p id="help" hidden>
+      Nothing happened? Copy the address of this page. In Glowdesk, open the Custom tab, choose Paste an effect and paste it there.
+    </p>
+    <p><a href="https://github.com/iNeksu/glowdesk/releases/latest">Download Glowdesk</a></p>
+    <script>
+      // The effect is in the part of the address after the #, which browsers do not send anywhere.
+      async function show() {
+        const packed = location.hash.slice(1);
+        const known = /^[\w-]{4,20000}$/.test(packed);
+        for (const id of ["open", "help"]) document.getElementById(id).hidden = !known;
+        if (!known) return;
+        document.getElementById("open").href = "glowdesk:effect/" + packed;
+        document.getElementById("title").textContent = "Someone shared a light effect with you";
+        document.getElementById("about").textContent = "Open it in Glowdesk to see it on your lights. Glowdesk asks before it adds anything.";
+        try {
+          const bytes = Uint8Array.from(atob(packed.replaceAll("-", "+").replaceAll("_", "/")), (letter) => letter.charCodeAt(0));
+          const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+          const text = new TextDecoder();
+          let json = "";
+          for (let part = await reader.read(); !part.done; part = await reader.read()) {
+            json += text.decode(part.value, { stream: true });
+            if (json.length > 100000) return reader.cancel();
+          }
+          const name = String(JSON.parse(json).name).trim().slice(0, 24);
+          if (name) document.getElementById("title").textContent = name;
+        } catch {}
+      }
+      show();
+      addEventListener("hashchange", show);
+    </script>
+  </body>
+</html>

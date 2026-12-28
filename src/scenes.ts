@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useSyncExternalStore } from "react";
+import { MUSIC, SCREEN } from "./follow.ts";
 import type { Light, Look } from "./lights.ts";
 import { colorsOfLook } from "./live.ts";
 import { load, save } from "./storage.ts";
@@ -71,7 +72,8 @@ export function isActive(scene: Scene, lights: Light[]) {
       Object.entries(look).every(([key, value]) => {
         const current = light[key as keyof Look];
         // A color comes back from the bulb rounded, so it can be a step off.
-        return typeof value === "number" ? Math.abs((current as number) - value) <= 2 : current === value;
+        if (typeof value === "number") return Math.abs((current as number) - value) <= 2;
+        return typeof value === "object" ? JSON.stringify(current) === JSON.stringify(value) : current === value;
       }),
     )
   );
@@ -79,10 +81,12 @@ export function isActive(scene: Scene, lights: Light[]) {
 
 export function capture(lights: Light[]): Record<string, Look> {
   return Object.fromEntries(
-    lights.map(({ id, on, brightness, mode, mirek, hue, saturation, effect, custom, speed }): [string, Look] => {
+    lights.map(({ id, on, brightness, mode, mirek, hue, saturation, effect, custom, speed, music, screen }): [string, Look] => {
       if (!on) return [id, { on }];
       if (mode === "white") return [id, { on, brightness, mode, mirek }];
       if (mode === "color") return [id, { on, brightness, mode, hue, saturation }];
+      if (mode === "music") return [id, { on, brightness, mode, hue, saturation, music: music ?? MUSIC }];
+      if (mode === "screen") return [id, { on, brightness, mode, screen: screen ?? SCREEN }];
       return [id, { on, brightness, mode, effect, custom, speed }];
     }),
   );
@@ -106,6 +110,17 @@ function store(changes: Partial<Stored>) {
 }
 
 export const addScene = (scene: Scene) => store({ saved: [scene, ...stored.saved] });
+
+/** The saved scene with this name, for the same light or for all of them. */
+export const savedAs = (name: string, light?: string) =>
+  stored.saved.find((scene) => scene.name.toLowerCase() === name.toLowerCase() && scene.light === light);
+
+/** Gives a saved scene new looks. Claps and automations that use it keep working. Returns a way back. */
+export function replaceScene({ id }: Scene, byLight: Scene["byLight"]) {
+  const before = stored.saved;
+  store({ saved: before.map((scene) => (scene.id === id ? { ...scene, byLight } : scene)) });
+  return () => store({ saved: before });
+}
 
 /** Returns a function that brings the scene back. */
 export function removeScene({ id }: Scene) {

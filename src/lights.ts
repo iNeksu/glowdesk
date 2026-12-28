@@ -4,11 +4,12 @@ import { useSyncExternalStore } from "react";
 import { fromXy, mirekToRgb, toRgbBytes, toXy, type XY } from "./color.ts";
 import { findCustom } from "./custom.ts";
 import { compile, paceOf, toFrames, type Frame } from "./engine.ts";
+import { followOptions, setShown, type MusicLook, type ScreenLook } from "./follow.ts";
 import { load, save } from "./storage.ts";
 
 /** `pc` is a part of this computer or something plugged into it. */
 export type Kind = "hue" | "strip" | "pc";
-export type Mode = "white" | "color" | "effect";
+export type Mode = "white" | "color" | "effect" | "music" | "screen";
 
 export type Light = {
   id: string;
@@ -31,6 +32,9 @@ export type Light = {
   /** The effect from custom.ts that plays instead of `effect`, or empty. */
   custom: string;
   speed: number;
+  /** How it follows the music or the screen. Missing until the user changes something there. */
+  music?: MusicLook;
+  screen?: ScreenLook;
   mirekRange: [number, number];
   /** Names the list of effects in effects.ts. */
   modes: string;
@@ -49,7 +53,7 @@ export type Light = {
 };
 
 export type Look = Partial<
-  Pick<Light, "on" | "brightness" | "mode" | "mirek" | "hue" | "saturation" | "effect" | "custom" | "speed">
+  Pick<Light, "on" | "brightness" | "mode" | "mirek" | "hue" | "saturation" | "effect" | "custom" | "speed" | "music" | "screen">
 >;
 
 /** Mirrors `Update` in main.rs. */
@@ -123,12 +127,16 @@ function fromBulb({ on, brightness, mirek, xy, effect, speed }: Update): Look {
 const playsCustom = (light: Light) =>
   light.on && light.mode === "effect" && !!findCustom(light.custom, light.modes);
 
+const follows = ({ on, mode }: Light) => on && (mode === "music" || mode === "screen");
+/** Glowdesk itself keeps changing the light. */
+const driven = (light: Light) => playsCustom(light) || follows(light);
+
 export async function start() {
   await listen<{ id: string; light: Update }>("light", ({ payload: { id, light } }) => {
     // The bulb echoes our own writes late, which would drag a slider backwards.
     if (checks.has(id) || Date.now() - (touched.get(id) ?? 0) < 1000) return;
     const current = find(id);
-    if (!current || !playsCustom(current)) patch(id, fromBulb(light));
+    if (!current || !driven(current)) patch(id, fromBulb(light));
     // Every step of a custom effect comes back as a change, so only switching off counts.
     else if (light.on === false) change(id, { on: false });
   });
@@ -141,6 +149,7 @@ export async function start() {
     if (!pending.has(id)) pending.set(id, "more");
     flush(id);
   });
+  await listen<Parameters<typeof setShown>[0]>("following", ({ payload }) => setShown(payload));
   const paired = await invoke<{ id: string; name: string }[]>("paired").catch(() => []);
   for (const bulb of paired) if (!find(bulb.id)) add({ ...bulb, kind: "hue" });
   lights.forEach((light) => connect(light.id));
@@ -187,7 +196,7 @@ async function connect(id: string) {
         if (!connected) return patch(id, { status: light.kind === "hue" ? "unpaired" : "unsupported" });
         // Some strips need the whole look before a single change makes sense to them.
         if (light.kind !== "hue") unprimed.add(id);
-        const resume = playsCustom(light) && connected.light.on !== false;
+        const resume = driven(light) && connected.light.on !== false;
         const { brightness, mode, custom } = light;
         patch(id, {
           ...(resume ? { brightness } : fromBulb(connected.light)),
@@ -254,7 +263,7 @@ function command(before: Light, look: Look): Update {
   // Undefined fields cancel an older color that is still waiting to be sent.
   Object.assign(update, { mirek: undefined, xy: undefined, rgb: undefined, effect: undefined });
   // An effect leaves the bulb at whatever brightness its last flicker had.
-  if (before.mode === "effect") update.brightness = after.brightness;
+  if (before.mode !== "white" && before.mode !== "color") update.brightness = after.brightness;
   if (after.mode === "effect") return { ...update, effect: after.effect, speed: after.speed };
   if (before.kind === "hue") {
     if (after.mode === "white") update.mirek = after.mirek;
@@ -268,7 +277,7 @@ function command(before: Light, look: Look): Update {
 const unprimed = new Set<string>();
 const touched = new Map<string, number>();
 /** A change, a custom effect to start over from where it is, or more of the one that plays. */
-const pending = new Map<string, { update: Update } | "play" | "more">();
+const pending = new Map<string, { update: Update } | "play" | "more" | "follow">();
 const sending = new Set<string>();
 
 /** Shows the change at once and sends it, skipping values that a newer one replaced. */
@@ -289,7 +298,10 @@ export async function change(id: string, look: Look) {
   touched.set(id, Date.now());
   const after = { ...light, ...look };
   if (playsCustom(after)) pending.set(id, "play");
-  else {
+  else if (follows(after)) {
+    playing.delete(id);
+    pending.set(id, "follow");
+  } else {
     playing.delete(id);
     const last = pending.get(id);
     pending.set(id, { update: { ...(typeof last === "object" && last.update), ...command(light, look) } });
@@ -342,6 +354,7 @@ async function flush(id: string) {
     for (let next = pending.get(id); next; next = pending.get(id)) {
       pending.delete(id);
       if (typeof next === "object") await invoke("set_light", { id, ...next });
+      else if (next === "follow") await invoke("follow", { id, options: followOptions(find(id)!) });
       else {
         const append = next === "more";
         const frames = nextFrames(find(id)!, append);
@@ -376,7 +389,7 @@ export function check(id: string, again = false) {
       touched.set(id, Date.now());
       if (!find(id)) return;
       patch(id, { checking: false });
-      if (playsCustom(find(id)!)) change(id, {});
+      if (driven(find(id)!)) change(id, {});
     });
   checks.set(id, run);
 }

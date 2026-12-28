@@ -1,7 +1,8 @@
-import { Bluetooth, Cpu, Gauge, Palette, Sparkles, Sun, ThermometerSun, Trash2, Unplug, WandSparkles } from "lucide-react";
+import { AudioLines, Bluetooth, Cpu, Gauge, MonitorPlay, Palette, Search, Sparkles, Sun, ThermometerSun, Trash2, Unplug, WandSparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import Dial from "./Dial.tsx";
 import Custom from "./Custom.tsx";
+import Follow from "./Follow.tsx";
 import { Connection } from "./Status.tsx";
 import { findCustom } from "./custom.ts";
 import { effectGroups, effectName } from "./effects.ts";
@@ -14,6 +15,8 @@ const TABS = {
   white: { label: "White", icon: ThermometerSun },
   effect: { label: "Effects", icon: Sparkles },
   custom: { label: "Custom", icon: WandSparkles },
+  music: { label: "Music", icon: AudioLines },
+  screen: { label: "Screen", icon: MonitorPlay },
 };
 type Tab = keyof typeof TABS;
 const tabOf = ({ mode, custom }: Light): Tab => (mode === "effect" && custom ? "custom" : mode);
@@ -68,7 +71,7 @@ export default function Stage({ light, group, onChange, onPair }: Props) {
   }
 
   return (
-    <section aria-label={light.name} className="stage" data-running={isOn(light) && light.mode === "effect"}>
+    <section aria-label={light.name} className="stage" data-running={isOn(light) && light.mode !== "white" && light.mode !== "color"}>
       <header className="stage-head">
         <div className="min-w-0">
           {group ? <h1 className="title">{light.name}</h1> : <NameField key={light.name} light={light} />}
@@ -94,7 +97,11 @@ export default function Stage({ light, group, onChange, onPair }: Props) {
         })}
       </div>
 
-      {tab === "effect" || tab === "custom" ? (
+      {tab === "music" || tab === "screen" ? (
+        <div className="effects follow" key={tab}>
+          <Follow light={light} source={tab} disabled={!ready} onChange={onChange} />
+        </div>
+      ) : tab === "effect" || tab === "custom" ? (
         <div className="effects" key={tab}>
           <div className="sliders">
             <Slider
@@ -145,6 +152,7 @@ function Status({ light, group }: { light: Light; group: boolean }) {
   if (light.status !== "ready" || light.checking) return <Connection light={light} />;
   if (group) return light.on ? "Controls every light that is on" : "Everything is off";
   if (!light.on) return "Connected, off";
+  if (light.mode === "music" || light.mode === "screen") return `Following the ${light.mode}`;
   return light.mode === "effect" ? `Playing ${effectName(light)}` : `Connected, ${describe(light)}`;
 }
 
@@ -219,12 +227,28 @@ function Effects({ light, disabled, onChange }: { light: Light; disabled: boolea
   const groups = effectGroups(light);
   const playing = light.mode === "effect" && !light.custom ? light.effect : 0;
   const [open, setOpen] = useState(() => Math.max(0, groups.findIndex(({ effects }) => effects.some(({ id }) => id === playing))));
-  const group = groups[open];
-  if (!group) return null;
+  const [search, setSearch] = useState("");
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!groups[open]) return null;
+  const every = groups.flatMap(({ effects }) => effects);
+  const effects = words.length ? every.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word))) : groups[open].effects;
 
   return (
     <>
-      {groups.length > 1 && (
+      {every.length > 24 && (
+        <label className="search">
+          <Search aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Search effects"
+            placeholder={`Search ${every.length} effects`}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+      )}
+      {!effects.length && <p className="hint nothing">No effect is called that.</p>}
+      {groups.length > 1 && !words.length && (
         <div role="group" aria-label="Effect groups" className="effect-groups">
           {groups.map(({ name, icon: Icon, effects }, index) => (
             <button
@@ -242,7 +266,7 @@ function Effects({ light, disabled, onChange }: { light: Light; disabled: boolea
         </div>
       )}
       <div key={open} className="effect-grid">
-        {group.effects.map(({ id, name, icon: Icon }) => (
+        {effects.map(({ id, name, icon: Icon }) => (
           <button
             key={id}
             type="button"

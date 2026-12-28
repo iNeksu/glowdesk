@@ -1,39 +1,24 @@
-import { runsAlong } from "./gallery.ts";
 import { useEffect, useMemo, useRef } from "react";
 import { toRgb } from "./color.ts";
 import { colorsOf, MIX_COLORS, type MixColor } from "./mix.ts";
 import { colorsOfList } from "./live.ts";
-import { compile, paceOf, roundOf, type CustomEffect } from "./engine.ts";
+import { compile, paceOf, roundOf, type CustomEffect, type ListEffect } from "./engine.ts";
 
 const rgb = (color: number[]) => `rgb(${color.map((v) => Math.round(v * 255)).join(" ")})`;
 const RAINBOW: MixColor[] = ["Red", "Yellow", "Green", "Cyan", "Blue", "Purple"];
-const arts = new WeakMap<CustomEffect, string>();
 
-/** The start of an effect as a CSS gradient. */
-export function artOf(effect: CustomEffect) {
-  let art = arts.get(effect);
-  if (!art) {
-    if (effect.kind === "list" && effect.modes !== "melk") {
-      const colors = colorsOfList(effect.modes, effect.items.map(({ effect }) => effect));
-      // Ends where it starts, so that it can run in a loop.
-      art = `linear-gradient(to right, ${[...colors, colors[0]].join(", ")})`;
-    } else if (effect.kind === "list") {
-      const found = colorsOf(effect.items.map(({ effect }) => effect));
-      const colors = (found.length ? found : RAINBOW).map((color) =>
-        color === "White" ? "#fff" : rgb(toRgb({ hue: MIX_COLORS[color], saturation: 90 })),
-      );
-      const width = 48 / colors.length;
-      const bands = colors.map((color, k) => `${color} ${k * width}% ${(k + 0.6) * width}%`);
-      art = `repeating-linear-gradient(100deg, ${bands.join(", ")}, ${colors[0]} 48%)`;
-    } else {
-      const sampler = compile(effect);
-      const along = runsAlong(effect);
-      const span = Math.min(60, roundOf(effect));
-      art = `linear-gradient(to right, ${Array.from({ length: 14 }, (_, k) => rgb(along ? sampler(2, k, 14) : sampler((k / 14) * span))).join(", ")})`;
-    }
-    arts.set(effect, art);
-  }
-  return art;
+/** The main colors of the built-in effects in a list, with channels from 0 to 1. */
+export function listColors({ modes, items }: ListEffect) {
+  const effects = items.map(({ effect }) => effect);
+  if (modes !== "melk") return colorsOfList(modes, effects).map((color) => color.match(/\d+/g)!.map((v) => Number(v) / 255));
+  const found = colorsOf(effects);
+  return (found.length ? found : RAINBOW).map((color) => (color === "White" ? [1, 1, 1] : toRgb({ hue: MIX_COLORS[color], saturation: 90 })));
+}
+
+/** The same as a CSS gradient. It ends where it starts, so that it can run in a loop. */
+export function artOf(effect: ListEffect) {
+  const colors = listColors(effect).map(rgb);
+  return `linear-gradient(to right, ${[...colors, colors[0]].join(", ")})`;
 }
 
 const WIDTH = 360;

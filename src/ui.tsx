@@ -85,6 +85,33 @@ export const Slider = ({
   </label>
 );
 
+type ReplaceProps = { name: string; children: ReactNode; onReplace: () => void; onCancel: () => void };
+/** Asks before something with the same name is overwritten. */
+export const Replace = ({ name, children, onReplace, onCancel }: ReplaceProps) => (
+  <div
+    role="group"
+    aria-label={`Replace ${name}?`}
+    className="confirm calm"
+    onKeyDown={(event) => {
+      if (event.key !== "Escape") return;
+      // Otherwise it would close the window around it too.
+      event.preventDefault();
+      event.nativeEvent.stopImmediatePropagation();
+      event.stopPropagation();
+      onCancel();
+    }}
+  >
+    <strong>Replace {name}?</strong>
+    <p>{children}</p>
+    <button type="button" autoFocus onClick={onCancel}>
+      Cancel
+    </button>
+    <button type="button" className="go" onClick={onReplace}>
+      Replace
+    </button>
+  </div>
+);
+
 type Toast = { id: number; text: string; undo?: () => void };
 let toasts: Toast[] = [];
 let lastId = 0;

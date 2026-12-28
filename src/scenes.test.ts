@@ -6,7 +6,7 @@ Object.assign(globalThis, {
   localStorage: { getItem: () => null },
   window: { __TAURI_INTERNALS__: { invoke: async () => null } },
 });
-const { addScene, bringBack, capture, getScenes, hiddenCount, isActive, looksFor, removeScene, scenesOf } = await import("./scenes.ts");
+const { addScene, bringBack, capture, getScenes, hiddenCount, isActive, looksFor, removeScene, replaceScene, savedAs, scenesOf } = await import("./scenes.ts");
 
 const light = (id: string, changes: Partial<Light> = {}): Light => ({
   ...{ id, kind: "hue", name: id, status: "ready", on: true, brightness: 100, mode: "white", mirek: 300 },
@@ -33,6 +33,25 @@ test("a scene belongs to the light it was saved for, or to all lights", () => {
   addScene({ id: "mine", name: "mine", byLight: {}, light: "a" });
   const own = (...of: Parameters<typeof scenesOf>) => scenesOf(...of).flatMap(({ id, looks }) => (looks ? [] : [id]));
   assert.deepEqual([own(), own("a"), own("b"), own("a", true)], [["all"], ["mine"], [], ["mine", "all"]]);
+});
+
+test("saving under the same name can replace the scene and keeps its place and id", () => {
+  assert.equal(savedAs("MINE", "a")!.id, "mine");
+  assert.equal(savedAs("mine", "b"), undefined);
+  assert.equal(savedAs("mine"), undefined);
+  const before = getScenes();
+  const undo = replaceScene(savedAs("mine", "a")!, { a: { on: false } });
+  assert.deepEqual(getScenes().map(({ id }) => id), before.map(({ id }) => id));
+  assert.deepEqual(savedAs("mine", "a")!.byLight, { a: { on: false } });
+  undo();
+  assert.deepEqual(savedAs("mine", "a")!.byLight, {});
+});
+
+test("a scene remembers how a light follows the music", () => {
+  const following = [light("a", { mode: "music", music: { style: "beat", palette: "Fire", smooth: 10, reverse: false } })];
+  const scene = { id: "s", name: "s", byLight: capture(following) };
+  assert.ok(isActive(scene, following));
+  assert.ok(!isActive(scene, [light("a", { mode: "music" })]));
 });
 
 test("a deleted scene can come back to its place, built-in ones too", () => {

@@ -1,14 +1,16 @@
-import { Bookmark, CircleHelp, ClipboardPaste, Copy, Droplet, Pencil, Play, Plus, Rainbow, RefreshCw, Trash2, Waves } from "lucide-react";
+import { Bookmark, CircleHelp, ClipboardPaste, Droplet, Link2, Pencil, Play, Plus, Rainbow, RefreshCw, Search, Star, StarOff, Trash2, Waves } from "lucide-react";
 import { useState } from "react";
+import EffectArt from "./EffectArt.tsx";
 import EffectScreen from "./EffectScreen.tsx";
 import EffectEditor, { copyEffect, removeEffect } from "./EffectEditor.tsx";
 import Help from "./Help.tsx";
+import ImportEffect from "./ImportEffect.tsx";
 import { menuOf } from "./Menu.tsx";
-import { artOf } from "./Preview.tsx";
-import { findCustom, readEffect, storeOwn, useOwn } from "./custom.ts";
+import { findCustom, toggleFavorite, useFavorites, useOwn } from "./custom.ts";
 import { newMotion, type CustomEffect } from "./engine.ts";
 import { GALLERY, runsAlong } from "./gallery.ts";
 import { check, type Light, type Look } from "./lights.ts";
+import { readShared } from "./share.ts";
 import { Bars, isOn, toast } from "./ui.tsx";
 
 const BLANK: CustomEffect = {
@@ -22,6 +24,9 @@ type Props = { light: Light; group: boolean; disabled: boolean; onChange: (look:
 /** Effects that Glowdesk plays itself: the user's own first, then the ones it comes with. */
 export default function Custom({ light, group, disabled, onChange }: Props) {
   const own = useOwn();
+  const favorites = useFavorites();
+  const [search, setSearch] = useState("");
+  const [found, setFound] = useState<CustomEffect>();
   const [editing, setEditing] = useState<CustomEffect | null>(null);
   /** The effect under the pointer or with the focus. */
   const [shown, setShown] = useState<CustomEffect | null>(null);
@@ -34,12 +39,17 @@ export default function Custom({ light, group, disabled, onChange }: Props) {
   // What shows several colors at once comes first. Only a MELK strip has built-in modes that do.
   const moving = (effect: CustomEffect) => (effect.kind === "list" && effect.modes === "melk") || ((light.points ?? 1) > 1 && runsAlong(effect));
   const rainbow = (effect: CustomEffect) => moving(effect) && /rainbow/i.test(effect.name);
+  const starred = ({ id }: CustomEffect) => favorites.includes(id);
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const groups = [
-    { name: "Yours", icon: Bookmark, effects: own.filter(suits) },
-    { name: "Rainbows", icon: Rainbow, effects: gallery.filter(rainbow) },
-    { name: "Several colors at once", icon: Waves, effects: gallery.filter((effect) => moving(effect) && !rainbow(effect)) },
-    { name: "One color at a time", icon: Droplet, effects: gallery.filter((effect) => !moving(effect)) },
-  ].filter(({ effects }) => effects.length);
+    { name: "Favorites", icon: Star, effects: [...own.filter(suits), ...gallery].filter(starred) },
+    { name: "Yours", icon: Bookmark, effects: own.filter((effect) => suits(effect) && !starred(effect)) },
+    { name: "Rainbows", icon: Rainbow, effects: gallery.filter((effect) => rainbow(effect) && !starred(effect)) },
+    { name: "Several colors at once", icon: Waves, effects: gallery.filter((effect) => moving(effect) && !rainbow(effect) && !starred(effect)) },
+    { name: "One color at a time", icon: Droplet, effects: gallery.filter((effect) => !moving(effect) && !starred(effect)) },
+  ]
+    .map((group) => ({ ...group, effects: group.effects.filter(({ name }) => words.every((word) => name.toLowerCase().includes(word))) }))
+    .filter(({ effects }) => effects.length);
 
   const card = (effect: CustomEffect, action: string, start: CustomEffect) => (
     <li
@@ -50,7 +60,8 @@ export default function Custom({ light, group, disabled, onChange }: Props) {
       onContextMenu={menuOf(effect.name, () => [
         { label: "Play", icon: <Play />, disabled, run: () => onChange({ mode: "effect", custom: effect.id }) },
         { label: own.includes(effect) ? "Edit" : "Make my own version", icon: <Pencil />, run: () => setEditing(start) },
-        { label: "Copy as text", icon: <Copy />, run: () => copyEffect(effect) },
+        { label: starred(effect) ? "Remove from favorites" : "Add to favorites", icon: starred(effect) ? <StarOff /> : <Star />, run: () => toggleFavorite(effect.id) },
+        { label: "Copy a link to share", icon: <Link2 />, run: () => copyEffect(effect) },
         own.includes(effect) && { label: "Delete", icon: <Trash2 />, danger: true, run: () => removeEffect(effect) },
       ])}
     >
@@ -61,7 +72,8 @@ export default function Custom({ light, group, disabled, onChange }: Props) {
         onClick={() => onChange({ mode: "effect", custom: effect.id })}
         className="scene"
       >
-        <span aria-hidden="true" className="scene-art" style={{ background: artOf(effect) }}>
+        <span aria-hidden="true" className="scene-art">
+          <EffectArt effect={effect} along={moving(effect)} />
           {playing === effect.id && <Bars />}
         </span>
         <span className="line-clamp-2">{effect.name}</span>
@@ -69,21 +81,27 @@ export default function Custom({ light, group, disabled, onChange }: Props) {
       <button type="button" aria-label={`${action} ${effect.name}`} title={action} onClick={() => setEditing(start)} className="icon-button">
         <Pencil />
       </button>
+      <button
+        type="button"
+        aria-label={`Favorite ${effect.name}`}
+        aria-pressed={starred(effect)}
+        title={starred(effect) ? "Remove from favorites" : "Add to favorites"}
+        onClick={() => toggleFavorite(effect.id)}
+        className="icon-button star"
+      >
+        <Star />
+      </button>
     </li>
   );
 
   const ours = (effect: CustomEffect) =>
     card(effect, "Make your own version of", { ...effect, id: "", name: `My ${effect.name.toLowerCase()}` });
 
-  function paste(text: string) {
-    let effect: CustomEffect | undefined;
-    try {
-      effect = readEffect(JSON.parse(text));
-    } catch {}
-    if (!effect) return toast("That text is not a Glowdesk effect");
-    storeOwn([{ ...effect, id: crypto.randomUUID() }, ...own]);
+  async function paste(text: string) {
+    const effect = await readShared(text);
+    if (!effect) return toast("That is not a link or text of a Glowdesk effect");
     setPasting(false);
-    toast(`Added ${effect.name}`);
+    setFound(effect);
   }
 
   return (
@@ -109,8 +127,8 @@ export default function Custom({ light, group, disabled, onChange }: Props) {
           autoFocus
           className="field"
           rows={3}
-          aria-label="Text of the effect"
-          placeholder="Paste the text of a copied effect here"
+          aria-label="Link to the effect"
+          placeholder="Paste a link to an effect here"
           onPaste={(event) => {
             event.preventDefault();
             paste(event.clipboardData.getData("text"));
@@ -119,10 +137,21 @@ export default function Custom({ light, group, disabled, onChange }: Props) {
           value=""
         />
       )}
+      <label className="search">
+        <Search aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Search effects"
+          placeholder={`Search ${own.filter(suits).length + gallery.length} effects`}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </label>
+      {!groups.length && <p className="hint nothing">No effect is called that.</p>}
       <div className="custom-groups" onPointerLeave={() => setShown(null)} onBlur={() => setShown(null)}>
         {groups.map(({ name, icon: Icon, effects }) => (
           <section key={name} aria-label={name}>
-            {groups.length > 1 && (
+            {(groups.length > 1 || search) && (
               <h3 className="grid-title">
                 <Icon aria-hidden="true" />
                 {name}
@@ -139,6 +168,7 @@ export default function Custom({ light, group, disabled, onChange }: Props) {
       {editing && (
         <EffectEditor effect={editing} light={light} live={isOn(light)} onPreview={onChange} onClose={() => setEditing(null)} />
       )}
+      {found && <ImportEffect effect={found} onClose={() => setFound(undefined)} />}
       {helping && <Help topic="effects" onClose={() => setHelping(false)} />}
     </>
   );
